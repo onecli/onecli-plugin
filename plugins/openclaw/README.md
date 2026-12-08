@@ -1,0 +1,72 @@
+# OneCLI Plugin for OpenClaw
+
+Helps an OpenClaw agent use the [OneCLI](https://onecli.sh) credential vault well. OneCLI keeps API keys in a vault and adds them to outbound calls at an HTTPS gateway, so the agent never holds a real key.
+
+## What it does
+
+- **Skill** `onecli-gateway`: rules for working behind the gateway (call the real API, never ask for keys, what to do when a key is missing).
+- **Tools** that wrap the `onecli` CLI. All are read-only and never return secret values:
+
+| Tool | Purpose |
+|------|---------|
+| `onecli_status` | Is this agent connected, as which agent, to which vault |
+| `onecli_items` | Apps and keys the agent may use, with their hosts (names and hosts only) |
+| `onecli_check` | What one call would do without sending it: `allowed`, `no_item`, or `needs_approval`. Takes `method` and an `https` `url` |
+
+- **Tool-result note**: when any tool result contains the gateway's `credential_not_found` answer, one fixed line is appended telling the agent that the key is missing from the vault and to ask the person to add it there, not to configure a local key. The gateway's message, hostname and URL are not repeated.
+
+If `onecli` is not installed or not connected, the tools return a short instruction instead of failing.
+
+## What it does not do
+
+- It is **not** a SecretRef provider and never returns, reads, or stores a secret value. Handing keys to OpenClaw would defeat the vault.
+- It does **not** replace `onecli run`. The proxy and CA are set when the process starts, so a plugin cannot turn the gateway on afterwards.
+- It has no config, makes no network calls of its own, and sends no telemetry. The only thing it runs is `onecli status`, `onecli items` and `onecli check <METHOD> <URL>`, without a shell, with a 15 second timeout.
+
+## Requirements
+
+- OpenClaw 2026.12.3 or later
+- The `onecli` CLI 3.9 or later, connected to a vault:
+
+```bash
+curl -fsSL https://onecli.sh/cli/install | sh
+onecli connect <token>
+```
+
+## Install
+
+```bash
+openclaw plugins install @onecli/openclaw-plugin
+```
+
+Then start OpenClaw through the gateway:
+
+```bash
+onecli run -- openclaw gateway
+```
+
+The tool-result note uses OpenClaw's tool-result middleware, a host-trusted surface that sees every tool result. OpenClaw only allows it for installed plugins that are explicitly enabled (`openclaw plugins enable onecli`) and that declare `contracts.agentToolResultMiddleware`. If the plugin is not explicitly enabled, the skill and tools still work and only the note is skipped.
+
+Check what was loaded:
+
+```bash
+openclaw plugins inspect onecli --runtime --json
+```
+
+## Development
+
+`dist/index.js` is a built artifact. Edit the TypeScript sources in `../../src/openclaw/` and run `npm run build` from the repo root. Tests: `npm run test` (argument validation, CLI-missing behaviour, the tool-result note, manifest wiring).
+
+The repo typechecks against a small local shim of the SDK entry (`src/openclaw/openclaw-sdk.d.ts`) so it does not need `openclaw` as a dev dependency. To check against the real SDK types, copy `src/openclaw/*.mts` next to an installed `openclaw` package and run `tsc --noEmit` there.
+
+Test the package the way users get it:
+
+```bash
+npm pack --pack-destination /tmp
+openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.0.tgz --force
+openclaw plugins inspect onecli --runtime --json
+```
+
+## License
+
+Apache-2.0

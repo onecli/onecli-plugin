@@ -1,0 +1,36 @@
+{
+  "name": "@onecli/openclaw-plugin",
+  "version": "0.1.0",
+  "description": "OneCLI for OpenClaw: use the OneCLI credential vault without the agent ever holding a key.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "OneCLI",
+    "url": "https://github.com/onecli"
+  },
+  "homepage": "https://onecli.sh",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/onecli/onecli-plugin",
+    "directory": "plugins/openclaw"
+  },
+  "keywords": ["openclaw", "openclaw-plugin", "onecli", "security", "credentials", "vault"],
+  "type": "module",
+  "files": ["dist", "skills", "openclaw.plugin.json", "README.md"],
+  "peerDependencies": {
+    "openclaw": ">=2026.12.3"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": ["./dist/index.js"],
+    "compat": {
+      "pluginApi": ">=2026.12.3"
+    },
+    "build": {
+      "openclawVersion": "2026.12.4"
+    }
+  }
+}

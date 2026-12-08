@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "python3 tests/test_workflows.py"
+    "test": "python3 tests/test_workflows.py && node --test tests/openclaw.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

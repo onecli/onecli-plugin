@@ -1,0 +1,270 @@
+// src/openclaw/index.mts
+import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
+
+// src/openclaw/cli.mts
+import { execFile } from "child_process";
+import { homedir } from "os";
+import { join } from "path";
+var INSTALL_COMMAND = "curl -fsSL https://onecli.sh/cli/install | sh";
+var CONNECT_COMMAND = "onecli connect <token>";
+var NOT_INSTALLED_MESSAGE = `The onecli CLI is not installed on this machine. Ask your person to install it: ${INSTALL_COMMAND} . Then connect it: ${CONNECT_COMMAND} . Do not configure a local API key instead.`;
+var NOT_CONNECTED_MESSAGE = `The onecli CLI is installed but not connected to a vault. Ask your person to connect it: ${CONNECT_COMMAND} . Do not configure a local API key instead.`;
+var ALLOWED_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+var MAX_URL_LENGTH = 8192;
+var DEFAULT_TIMEOUT_MS = 15e3;
+var MAX_OUTPUT_BYTES = 1024 * 1024;
+var MAX_MESSAGE_CHARS = 300;
+function validateMethod(input) {
+  if (typeof input !== "string") {
+    return { ok: false, error: `method must be one of: ${ALLOWED_METHODS.join(", ")}` };
+  }
+  const upper = input.trim().toUpperCase();
+  const match = ALLOWED_METHODS.find((method) => method === upper);
+  if (!match) {
+    return { ok: false, error: `method must be one of: ${ALLOWED_METHODS.join(", ")}` };
+  }
+  return { ok: true, value: match };
+}
+function validateHttpsUrl(input) {
+  if (typeof input !== "string" || input.length === 0) {
+    return { ok: false, error: "url must be a non-empty https URL" };
+  }
+  if (input.length > MAX_URL_LENGTH) {
+    return { ok: false, error: `url must be at most ${MAX_URL_LENGTH} characters` };
+  }
+  if (/[\s\u0000-\u001f\u007f]/.test(input)) {
+    return { ok: false, error: "url must not contain whitespace or control characters" };
+  }
+  if (!/^https:\/\//i.test(input)) {
+    return { ok: false, error: "url must start with https://" };
+  }
+  let parsed;
+  try {
+    parsed = new URL(input);
+  } catch {
+    return { ok: false, error: "url does not parse as a URL" };
+  }
+  if (parsed.protocol !== "https:" || !parsed.hostname) {
+    return { ok: false, error: "url must be an https URL with a host" };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "url must not contain a username or password" };
+  }
+  return { ok: true, value: parsed.href };
+}
+function defaultBins() {
+  const home = homedir();
+  return ["onecli", join(home, ".local", "bin", "onecli"), "/usr/local/bin/onecli", "/opt/homebrew/bin/onecli"];
+}
+function cleanMessage(input) {
+  const text2 = typeof input === "string" ? input : "";
+  const flat = text2.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  return flat.length > MAX_MESSAGE_CHARS ? `${flat.slice(0, MAX_MESSAGE_CHARS)}...` : flat;
+}
+function parseJson(text2) {
+  const trimmed = text2.trim();
+  if (!trimmed) {
+    return void 0;
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return void 0;
+  }
+}
+function execOnce(bin, args, options) {
+  return new Promise((resolve) => {
+    execFile(
+      bin,
+      args,
+      {
+        shell: false,
+        windowsHide: true,
+        timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        killSignal: "SIGKILL",
+        maxBuffer: MAX_OUTPUT_BYTES,
+        encoding: "utf8",
+        env: options.env ?? process.env,
+        signal: options.signal
+      },
+      (error, stdout, stderr) => {
+        const err = error;
+        const errno = typeof err?.code === "string" ? err.code : void 0;
+        resolve({
+          spawnError: errno,
+          exitCode: typeof err?.code === "number" ? err.code : err ? null : 0,
+          timedOut: Boolean(err?.killed) && errno === void 0,
+          stdout: String(stdout ?? ""),
+          stderr: String(stderr ?? "")
+        });
+      }
+    );
+  });
+}
+async function runOnecli(args, options = {}) {
+  const bins = options.bins ?? defaultBins();
+  let result;
+  for (const bin of bins) {
+    result = await execOnce(bin, args, options);
+    if (result.spawnError !== "ENOENT" && result.spawnError !== "EACCES" && result.spawnError !== "ENOTDIR") {
+      break;
+    }
+    result = void 0;
+  }
+  if (!result) {
+    return { kind: "not_installed" };
+  }
+  if (result.timedOut) {
+    return { kind: "timeout" };
+  }
+  const data = parseJson(result.stdout);
+  if (result.exitCode === 0 && !result.spawnError) {
+    if (data === void 0) {
+      return { kind: "error", code: "BAD_OUTPUT", message: "onecli did not print JSON" };
+    }
+    return { kind: "ok", data };
+  }
+  const failure = parseJson(result.stderr);
+  const record = failure && typeof failure === "object" ? failure : {};
+  const code = typeof record.code === "string" && /^[A-Z_]{1,40}$/.test(record.code) ? record.code : "ERROR";
+  if (code === "AUTH_REQUIRED" || result.exitCode === 2) {
+    return { kind: "not_connected" };
+  }
+  const message = cleanMessage(record.error) || (result.spawnError ? `onecli could not run (${result.spawnError})` : "onecli failed");
+  return { kind: "error", code, message, ...data !== void 0 ? { data } : {} };
+}
+
+// src/openclaw/middleware.mts
+var CREDENTIAL_NOT_FOUND_NOTE = "[OneCLI] The OneCLI vault has no key for this host. Ask your person to add the key to the vault, then retry the call. Do not configure a local API key, token, or credential file for it.";
+var CREDENTIAL_NOT_FOUND = /\\*"error\\*"\s*:\s*\\*"credential_not_found\\*"/;
+var MAX_SCAN_CHARS = 256 * 1024;
+function hasCredentialNotFound(result) {
+  if (!result || !Array.isArray(result.content)) {
+    return false;
+  }
+  const texts = [];
+  for (const part of result.content) {
+    const record = part;
+    if (record && record.type === "text" && typeof record.text === "string") {
+      texts.push(record.text);
+    }
+  }
+  if (texts.some((text2) => text2.includes(CREDENTIAL_NOT_FOUND_NOTE))) {
+    return false;
+  }
+  return texts.some((text2) => CREDENTIAL_NOT_FOUND.test(text2.slice(0, MAX_SCAN_CHARS)));
+}
+function credentialNotFoundMiddleware(event) {
+  if (!hasCredentialNotFound(event.result)) {
+    return void 0;
+  }
+  const content = [...event.result.content, { type: "text", text: CREDENTIAL_NOT_FOUND_NOTE }];
+  return { result: { ...event.result, content } };
+}
+
+// src/openclaw/index.mts
+var TOOL_NAMES = ["onecli_status", "onecli_items", "onecli_check"];
+var PROMPT_GUIDANCE = "## OneCLI vault\nAPI keys live in the OneCLI vault and are added to calls by its gateway. You never hold them. Use `onecli_items` to see which services and hosts have a key, `onecli_check` to ask what a call would do before sending it, and `onecli_status` to see whether this agent is connected. If a key is missing, ask your person to add it to the vault. Never ask for or configure a local API key.";
+function text(message, details) {
+  return { content: [{ type: "text", text: message }], details };
+}
+function outcomeToResult(outcome) {
+  switch (outcome.kind) {
+    case "ok":
+      return text(JSON.stringify(outcome.data, null, 2), { ok: true, data: outcome.data });
+    case "not_installed":
+      return text(NOT_INSTALLED_MESSAGE, { ok: false, reason: "not_installed" });
+    case "not_connected":
+      return text(NOT_CONNECTED_MESSAGE, { ok: false, reason: "not_connected" });
+    case "timeout":
+      return text("onecli did not answer in time. Try again later.", { ok: false, reason: "timeout" });
+    case "error": {
+      const hint = outcome.code === "USAGE_ERROR" ? " This needs onecli 3.9 or later: run `onecli update`." : "";
+      const answer = outcome.data === void 0 ? "" : `
+${JSON.stringify(outcome.data, null, 2)}`;
+      return text(`onecli failed (${outcome.code}): ${outcome.message}.${hint}${answer}`, {
+        ok: false,
+        reason: "error",
+        code: outcome.code,
+        ...outcome.data === void 0 ? {} : { data: outcome.data }
+      });
+    }
+  }
+}
+var NO_PARAMETERS = { type: "object", properties: {}, additionalProperties: false };
+function createOnecliTools(options = {}) {
+  const run = async (args, signal) => outcomeToResult(await runOnecli(args, { ...options, signal: signal ?? options.signal }));
+  return [
+    {
+      name: "onecli_status",
+      label: "OneCLI status",
+      description: "Show whether this agent is connected to the OneCLI vault, as which agent, and to which vault and gateway. Read-only. Never returns secret values.",
+      parameters: NO_PARAMETERS,
+      execute: (_id, _params, signal) => run(["status"], signal)
+    },
+    {
+      name: "onecli_items",
+      label: "OneCLI items",
+      description: "List the apps and keys in the OneCLI vault that this agent may use, with the hosts each one is for. Names and hosts only. Never returns secret values.",
+      parameters: NO_PARAMETERS,
+      execute: (_id, _params, signal) => run(["items"], signal)
+    },
+    {
+      name: "onecli_check",
+      label: "OneCLI check",
+      description: "Ask the OneCLI gateway what one HTTPS call would do, without sending it: allowed, no_item (no key in the vault for that host), or needs approval. An unknown answer is never an allow.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        required: ["method", "url"],
+        properties: {
+          method: { type: "string", enum: [...ALLOWED_METHODS], description: "HTTP method of the call." },
+          url: { type: "string", description: "Full https URL of the call, for example https://api.github.com/user" }
+        }
+      },
+      execute: async (_id, params, signal) => {
+        const method = validateMethod(params?.method);
+        if (!method.ok) {
+          return text(`Invalid arguments: ${method.error}.`, { ok: false, reason: "invalid_arguments" });
+        }
+        const url = validateHttpsUrl(params?.url);
+        if (!url.ok) {
+          return text(`Invalid arguments: ${url.error}.`, { ok: false, reason: "invalid_arguments" });
+        }
+        return run(["check", method.value, url.value], signal);
+      }
+    }
+  ];
+}
+var openclaw_default = definePluginEntry({
+  id: "onecli",
+  name: "OneCLI",
+  description: "Use the OneCLI credential vault from OpenClaw without the agent ever holding a key.",
+  register(api) {
+    const tools = createOnecliTools();
+    api.registerTool(() => tools, {
+      names: [...TOOL_NAMES],
+      promptGuidance: PROMPT_GUIDANCE,
+      workspaceAccess: false
+    });
+    api.registerAgentToolResultMiddleware(credentialNotFoundMiddleware);
+  }
+});
+export {
+  ALLOWED_METHODS,
+  CONNECT_COMMAND,
+  CREDENTIAL_NOT_FOUND_NOTE,
+  INSTALL_COMMAND,
+  NOT_CONNECTED_MESSAGE,
+  NOT_INSTALLED_MESSAGE,
+  TOOL_NAMES,
+  createOnecliTools,
+  credentialNotFoundMiddleware,
+  openclaw_default as default,
+  defaultBins,
+  hasCredentialNotFound,
+  outcomeToResult,
+  runOnecli,
+  validateHttpsUrl,
+  validateMethod
+};
