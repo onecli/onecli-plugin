@@ -48,7 +48,7 @@ Start a new thread, then invoke the `onecli-setup` skill (`@onecli:onecli-setup`
 
 ```bash
 openclaw plugins install @onecli/openclaw-plugin
-onecli run -- openclaw gateway
+onecli run -- openclaw gateway run
 ```
 
 Needs the `onecli` CLI, connected to a vault. See [`plugins/openclaw/README.md`](plugins/openclaw/README.md).

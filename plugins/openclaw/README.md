@@ -42,7 +42,7 @@ openclaw plugins install @onecli/openclaw-plugin
 Then start OpenClaw through the gateway:
 
 ```bash
-onecli run -- openclaw gateway
+onecli run -- openclaw gateway run
 ```
 
 The tool-result note uses OpenClaw's tool-result middleware, a host-trusted surface that sees every tool result. OpenClaw only allows it for installed plugins that are explicitly enabled (`openclaw plugins enable onecli`) and that declare `contracts.agentToolResultMiddleware`. If the plugin is not explicitly enabled, the skill and tools still work and only the note is skipped.
