@@ -48,13 +48,12 @@ test("manifest and package wiring", () => {
   assert.deepEqual(manifest.categories, ["security"]);
   assert.deepEqual(manifest.contracts.tools, [...plugin.TOOL_NAMES]);
   assert.deepEqual(manifest.contracts.agentToolResultMiddleware, ["openclaw", "codex", "agentsapi"]);
-  assert.deepEqual(manifest.skills, ["./skills"]);
+  assert.equal(manifest.skills, undefined);
   assert.deepEqual(manifest.configSchema.properties, {});
   assert.equal(manifest.secretProviderIntegrations, undefined);
   assert.deepEqual(pkg.openclaw.extensions, ["./dist/index.js"]);
   assert.equal(pkg.dependencies, undefined);
   assert.equal(manifest.version, pkg.version);
-  assert.match(readFileSync(join(PLUGIN, "skills", "onecli-gateway", "SKILL.md"), "utf8"), /^---\nname: onecli-gateway\n/);
 });
 
 test("entry registers the declared tools and the middleware", () => {
@@ -240,7 +239,7 @@ test("middleware appends one fixed note on credential_not_found", () => {
 });
 
 test("no em dashes in shipped files", () => {
-  for (const file of ["README.md", "skills/onecli-gateway/SKILL.md", "openclaw.plugin.json", "package.json", "dist/index.js"]) {
+  for (const file of ["README.md", "openclaw.plugin.json", "package.json", "dist/index.js"]) {
     assert.ok(!readFileSync(join(PLUGIN, file), "utf8").includes("\u2014"), file);
   }
 });

@@ -22,7 +22,7 @@ On Claude Code, the `SessionStart` hook fetches the gateway config once, writes 
 
 On Codex, hooks run as child processes and cannot mutate the session environment, and there is no `SessionEnd` event. The `SessionStart` hook therefore writes `~/.onecli/env.sh` as a **credential-free loader**; a conservative `PreToolUse` hook auto-sources it for outbound Bash commands (such as `curl`, `gh`, `git push`, `npm install`), fetching fresh gateway exports per command via `bin/onecli-codex-env.mjs`. Cleanup is an explicit skill (`onecli-cleanup`), deliberately not wired to the turn-scoped `Stop` event.
 
-On OpenClaw, the gateway is turned on by starting OpenClaw with `onecli run -- openclaw ...`, not by the plugin. The plugin adds the gateway skill, three read-only tools over the `onecli` CLI (`onecli_status`, `onecli_items`, `onecli_check`), and a fixed note when a tool result shows that the vault has no key for a host. It never returns secret values.
+On OpenClaw, the gateway is turned on by starting OpenClaw with `onecli run -- openclaw ...`, not by the plugin. The plugin adds three read-only tools over the `onecli` CLI (`onecli_status`, `onecli_items`, `onecli_check`), and a fixed note when a tool result shows that the vault has no key for a host. It never returns secret values.
 
 ## Install on Claude Code
 

@@ -7,7 +7,6 @@
   "activation": {
     "onStartup": false
   },
-  "skills": ["./skills"],
   "contracts": {
     "tools": ["onecli_status", "onecli_items", "onecli_check"],
     "agentToolResultMiddleware": ["openclaw", "codex", "agentsapi"]

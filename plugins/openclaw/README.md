@@ -4,7 +4,6 @@ Helps an OpenClaw agent use the [OneCLI](https://onecli.sh) credential vault wel
 
 ## What it does
 
-- **Skill** `onecli-gateway`: rules for working behind the gateway (call the real API, never ask for keys, what to do when a key is missing).
 - **Tools** that wrap the `onecli` CLI. All are read-only and never return secret values:
 
 | Tool | Purpose |
@@ -20,6 +19,7 @@ If `onecli` is not installed or not connected, the tools return a short instruct
 ## What it does not do
 
 - It is **not** a SecretRef provider and never returns, reads, or stores a secret value. Handing keys to OpenClaw would defeat the vault.
+- It does **not** ship the `onecli-gateway` skill. `onecli run` already installs that skill into `~/.openclaw/skills` and keeps it current, so a second copy here would only be shadowed.
 - It does **not** replace `onecli run`. The proxy and CA are set when the process starts, so a plugin cannot turn the gateway on afterwards.
 - It has no config, makes no network calls of its own, and sends no telemetry. The only thing it runs is `onecli status`, `onecli items` and `onecli check <METHOD> <URL>`, without a shell, with a 15 second timeout.
 
@@ -45,7 +45,7 @@ Then start OpenClaw through the gateway:
 onecli run -- openclaw gateway run
 ```
 
-The tool-result note uses OpenClaw's tool-result middleware, a host-trusted surface that sees every tool result. OpenClaw only allows it for installed plugins that are explicitly enabled (`openclaw plugins enable onecli`) and that declare `contracts.agentToolResultMiddleware`. If the plugin is not explicitly enabled, the skill and tools still work and only the note is skipped.
+The tool-result note uses OpenClaw's tool-result middleware, a host-trusted surface that sees every tool result. OpenClaw only allows it for installed plugins that are explicitly enabled (`openclaw plugins enable onecli`) and that declare `contracts.agentToolResultMiddleware`. If the plugin is not explicitly enabled, the tools still work and only the note is skipped.
 
 Check what was loaded:
 
