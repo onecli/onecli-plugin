@@ -15,7 +15,7 @@
   },
   "keywords": ["openclaw", "openclaw-plugin", "onecli", "security", "credentials", "vault"],
   "type": "module",
-  "files": ["dist", "openclaw.plugin.json", "README.md"],
+  "files": ["dist", "assets", "openclaw.plugin.json", "README.md"],
   "peerDependencies": {
     "openclaw": ">=2026.12.3"
   },
