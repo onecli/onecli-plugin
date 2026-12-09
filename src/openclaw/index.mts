@@ -14,20 +14,22 @@ import {
   type CliOutcome,
   type RunOptions,
 } from "./cli.mjs";
-import { credentialNotFoundMiddleware } from "./middleware.mjs";
+import { missingServiceMiddleware } from "./middleware.mjs";
 import type { OnecliTool, ToolResult } from "./types.mjs";
 
 export * from "./cli.mjs";
 export * from "./middleware.mjs";
 
-export const TOOL_NAMES = ["onecli_status", "onecli_items", "onecli_check"] as const;
+export const TOOL_NAMES = ["onecli_status", "onecli_services", "onecli_check"] as const;
 
 const PROMPT_GUIDANCE =
   "## OneCLI vault\n" +
   "API keys live in the OneCLI vault and are added to calls by its gateway. You never hold them. " +
-  "Use `onecli_items` to see which services and hosts have a key, `onecli_check` to ask what a call would do " +
-  "before sending it, and `onecli_status` to see whether this agent is connected. " +
-  "If a key is missing, ask your person to add it to the vault. Never ask for or configure a local API key.";
+  "You work through an agent session: chosen services of one vault, with an end. " +
+  "Use `onecli_services` to see which services and hosts this session can use, `onecli_check` to ask what a call " +
+  "would do before sending it, and `onecli_status` to see the session and when it ends. " +
+  "If a service is missing, run `onecli request <service>` and show your person the link it prints. " +
+  "Never ask for or configure a local API key.";
 
 function text(message: string, details: Record<string, unknown>): ToolResult {
   return { content: [{ type: "text", text: message }], details };
@@ -44,7 +46,7 @@ export function outcomeToResult(outcome: CliOutcome): ToolResult {
     case "timeout":
       return text("onecli did not answer in time. Try again later.", { ok: false, reason: "timeout" });
     case "error": {
-      const hint = outcome.code === "USAGE_ERROR" ? " This needs onecli 3.9 or later: run `onecli update`." : "";
+      const hint = outcome.code === "USAGE_ERROR" ? " This needs a onecli with agent sessions: run `onecli update`." : "";
       const answer = outcome.data === undefined ? "" : `\n${JSON.stringify(outcome.data, null, 2)}`;
       return text(`onecli failed (${outcome.code}): ${outcome.message}.${hint}${answer}`, {
         ok: false,
@@ -66,23 +68,23 @@ export function createOnecliTools(options: RunOptions = {}): OnecliTool[] {
       name: "onecli_status",
       label: "OneCLI status",
       description:
-        "Show whether this agent is connected to the OneCLI vault, as which agent, and to which vault and gateway. Read-only. Never returns secret values.",
+        "Show this place's OneCLI agent session: its name, its vault and gateway, and when it ends. Read-only. Never returns secret values.",
       parameters: NO_PARAMETERS,
       execute: (_id, _params, signal) => run(["status"], signal),
     },
     {
-      name: "onecli_items",
-      label: "OneCLI items",
+      name: "onecli_services",
+      label: "OneCLI services",
       description:
-        "List the apps and keys in the OneCLI vault that this agent may use, with the hosts each one is for. Names and hosts only. Never returns secret values.",
+        "List the services (apps and keys) this OneCLI agent session can use, with the hosts each one is for. Names and hosts only. Never returns secret values.",
       parameters: NO_PARAMETERS,
-      execute: (_id, _params, signal) => run(["items"], signal),
+      execute: (_id, _params, signal) => run(["services"], signal),
     },
     {
       name: "onecli_check",
       label: "OneCLI check",
       description:
-        "Ask the OneCLI gateway what one HTTPS call would do, without sending it: allowed, no_item (no key in the vault for that host), or needs approval. An unknown answer is never an allow.",
+        "Ask the OneCLI gateway what one HTTPS call would do, without sending it: allowed, needs_approval, or no_service (nothing this session can use for that host; a `next` command asks your person for it when there is one). An unknown answer is never an allow.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -120,6 +122,6 @@ export default definePluginEntry({
       promptGuidance: PROMPT_GUIDANCE,
       workspaceAccess: false,
     });
-    api.registerAgentToolResultMiddleware(credentialNotFoundMiddleware);
+    api.registerAgentToolResultMiddleware(missingServiceMiddleware);
   },
 });

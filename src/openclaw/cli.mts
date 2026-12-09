@@ -1,6 +1,6 @@
 // Safe wrapper around the `onecli` CLI for the OpenClaw plugin.
 //
-// Only three read-only commands are ever run: `status`, `items` and
+// Only three read-only commands are ever run: `status`, `services` and
 // `check <METHOD> <URL>`. The CLI prints JSON when stdout is not a terminal
 // and never prints secret values. Commands run with execFile (no shell),
 // a timeout, and a bounded output buffer.
@@ -9,16 +9,17 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 export const INSTALL_COMMAND = "curl -fsSL https://onecli.sh/cli/install | sh";
-export const CONNECT_COMMAND = "onecli connect <token>";
+export const CONNECT_COMMAND = "onecli connect";
 
 export const NOT_INSTALLED_MESSAGE =
   "The onecli CLI is not installed on this machine. Ask your person to install it: " +
-  `${INSTALL_COMMAND} . Then connect it: ${CONNECT_COMMAND} . ` +
+  `${INSTALL_COMMAND} . Then start an agent session here: ${CONNECT_COMMAND} . ` +
   "Do not configure a local API key instead.";
 
 export const NOT_CONNECTED_MESSAGE =
-  "The onecli CLI is installed but not connected to a vault. Ask your person to connect it: " +
-  `${CONNECT_COMMAND} . Do not configure a local API key instead.`;
+  "This place holds no OneCLI agent session, or the session has ended. Start one with " +
+  `${CONNECT_COMMAND} : it prints a link for your person and waits for their answer. ` +
+  "Do not configure a local API key instead.";
 
 export const ALLOWED_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
 export type AllowedMethod = (typeof ALLOWED_METHODS)[number];

@@ -130,23 +130,23 @@ test("onecli_check rejects bad arguments without running the CLI", async () => {
 });
 
 test("onecli_check passes exactly method and url, with no shell", async () => {
-  const bin = fakeOnecli("check-ok", `echo '{"decision":"no_item","reason":"no key for this host"}'`);
+  const bin = fakeOnecli("check-ok", `echo '{"decision":"no_service","reason":"nothing for this host"}'`);
   const check = tool(plugin.createOnecliTools({ bins: [bin] }), "onecli_check");
   const url = "https://api.example.com/v1/x?a=1&b=$(id)`id`;id";
   const result = await check.execute("call", { method: "post", url });
   assert.deepEqual(argvOf(bin), ["check", "POST", new URL(url).href]);
   assert.equal(result.details.ok, true);
-  assert.equal(result.details.data.decision, "no_item");
+  assert.equal(result.details.data.decision, "no_service");
 });
 
-test("status and items run the right read-only command", async () => {
+test("status and services run the right read-only command", async () => {
   const bin = fakeOnecli("read-ok", `echo '{"connected":true,"vault_name":"Dev"}'`);
   const tools = plugin.createOnecliTools({ bins: [bin] });
   const status = await tool(tools, "onecli_status").execute("call", {});
   assert.deepEqual(argvOf(bin), ["status"]);
   assert.equal(status.details.data.connected, true);
-  await tool(tools, "onecli_items").execute("call", { ignored: "--json" });
-  assert.deepEqual(argvOf(bin), ["items"]);
+  await tool(tools, "onecli_services").execute("call", { ignored: "--json" });
+  assert.deepEqual(argvOf(bin), ["services"]);
 });
 
 test("CLI not installed returns the install instruction, not an error", async () => {
@@ -157,13 +157,14 @@ test("CLI not installed returns the install instruction, not an error", async ()
     });
     assert.deepEqual(result.details, { ok: false, reason: "not_installed" });
     assert.match(textOf(result), /curl -fsSL https:\/\/onecli\.sh\/cli\/install \| sh/);
-    assert.match(textOf(result), /onecli connect <token>/);
+    assert.match(textOf(result), /onecli connect /);
+    assert.doesNotMatch(textOf(result), /<token>/);
   }
 });
 
 test("a missing first candidate falls through to the next one", async () => {
   const bin = fakeOnecli("second", `echo '[]'`);
-  const result = await tool(plugin.createOnecliTools({ bins: [MISSING, bin] }), "onecli_items").execute("call", {});
+  const result = await tool(plugin.createOnecliTools({ bins: [MISSING, bin] }), "onecli_services").execute("call", {});
   assert.deepEqual(result.details, { ok: true, data: [] });
 });
 
@@ -174,23 +175,24 @@ test("CLI not connected returns the connect instruction", async () => {
   );
   const result = await tool(plugin.createOnecliTools({ bins: [bin] }), "onecli_status").execute("call", {});
   assert.deepEqual(result.details, { ok: false, reason: "not_connected" });
-  assert.match(textOf(result), /onecli connect <token>/);
+  assert.match(textOf(result), /onecli connect /);
+  assert.match(textOf(result), /agent session/);
   assert.doesNotMatch(textOf(result), /curl/);
 });
 
 test("other CLI failures are short and do not throw", async () => {
   const long = "x".repeat(2000);
   const bin = fakeOnecli("fails", `echo '{"error":"${long}","code":"RATE_LIMITED"}' >&2\nexit 1`);
-  const result = await tool(plugin.createOnecliTools({ bins: [bin] }), "onecli_items").execute("call", {});
+  const result = await tool(plugin.createOnecliTools({ bins: [bin] }), "onecli_services").execute("call", {});
   assert.equal(result.details.code, "RATE_LIMITED");
   assert.ok(textOf(result).length < 400);
 
   const old = fakeOnecli("old", `echo '{"error":"unknown command","code":"USAGE_ERROR"}' >&2\nexit 1`);
-  const usage = await tool(plugin.createOnecliTools({ bins: [old] }), "onecli_items").execute("call", {});
-  assert.match(textOf(usage), /onecli 3\.9 or later/);
+  const usage = await tool(plugin.createOnecliTools({ bins: [old] }), "onecli_services").execute("call", {});
+  assert.match(textOf(usage), /onecli update/);
 
   const garbage = fakeOnecli("garbage", `echo 'not json'`);
-  const bad = await tool(plugin.createOnecliTools({ bins: [garbage] }), "onecli_items").execute("call", {});
+  const bad = await tool(plugin.createOnecliTools({ bins: [garbage] }), "onecli_services").execute("call", {});
   assert.equal(bad.details.code, "BAD_OUTPUT");
 });
 
@@ -202,10 +204,11 @@ test("a hung CLI is killed at the timeout", async () => {
   assert.ok(Date.now() - started < 5000);
 });
 
-test("middleware appends one fixed note on credential_not_found", () => {
+test("middleware appends one fixed note on a missing service", () => {
   const body =
-    '{"error":"credential_not_found","hostname":"api.secret-host.example","message":"No credential for host",' +
-    '"secret_url":"https://app.onecli.sh/secrets/new?host=api.secret-host.example"}';
+    '{"error":"no_service","hostname":"api.secret-host.example","message":"Nothing in this agent session\'s vault serves it",' +
+    '"request_command":"onecli request api.secret-host.example","secret_url":"https://app.onecli.sh/v/1?add=api.secret-host.example"}';
+  const outside = '{"error":"not_in_session","service_id":"svc_1","request_command":"onecli request svc_1"}';
   const event = (text) => ({
     toolCallId: "1",
     toolName: "exec",
@@ -214,27 +217,29 @@ test("middleware appends one fixed note on credential_not_found", () => {
   });
   const ctx = { runtime: "openclaw" };
 
-  const out = plugin.credentialNotFoundMiddleware(event(`HTTP/2 401\n${body}`), ctx);
+  const out = plugin.missingServiceMiddleware(event(`HTTP/2 401\n${body}`), ctx);
   assert.equal(out.result.content.length, 2);
-  assert.equal(out.result.content[1].text, plugin.CREDENTIAL_NOT_FOUND_NOTE);
+  assert.equal(out.result.content[1].text, plugin.MISSING_SERVICE_NOTE);
   assert.deepEqual(out.result.details, { exitCode: 22 });
-  for (const leak of ["secret-host", "app.onecli.sh", "No credential for host", "http"]) {
-    assert.ok(!plugin.CREDENTIAL_NOT_FOUND_NOTE.includes(leak));
+  for (const leak of ["secret-host", "app.onecli.sh", "serves it", "http", "svc_1"]) {
+    assert.ok(!plugin.MISSING_SERVICE_NOTE.includes(leak));
   }
-  assert.match(plugin.CREDENTIAL_NOT_FOUND_NOTE, /add the key to the vault/);
-  assert.match(plugin.CREDENTIAL_NOT_FOUND_NOTE, /Do not configure a local API key/);
+  assert.match(plugin.MISSING_SERVICE_NOTE, /request_command/);
+  assert.match(plugin.MISSING_SERVICE_NOTE, /Do not configure a local API key/);
 
+  // The service the vault has and the session does not list.
+  assert.ok(plugin.missingServiceMiddleware(event(outside), ctx));
   // JSON nested in a JSON string, and spaced JSON.
-  assert.ok(plugin.credentialNotFoundMiddleware(event(JSON.stringify({ stdout: body })), ctx));
-  assert.ok(plugin.credentialNotFoundMiddleware(event('{ "error" : "credential_not_found" }'), ctx));
+  assert.ok(plugin.missingServiceMiddleware(event(JSON.stringify({ stdout: body })), ctx));
+  assert.ok(plugin.missingServiceMiddleware(event('{ "error" : "no_service" }'), ctx));
   // Already annotated: no second note.
-  assert.equal(plugin.credentialNotFoundMiddleware({ ...event(body), result: out.result }, ctx), undefined);
-  // Unrelated results are left alone.
-  for (const text of ["ok", '{"error":"app_not_connected"}', "credential_not_found mentioned in prose", ""]) {
-    assert.equal(plugin.credentialNotFoundMiddleware(event(text), ctx), undefined);
+  assert.equal(plugin.missingServiceMiddleware({ ...event(body), result: out.result }, ctx), undefined);
+  // Unrelated results are left alone, the old model's label included.
+  for (const text of ["ok", '{"error":"permission_never"}', '{"error":"credential_not_found"}', "no_service mentioned in prose", ""]) {
+    assert.equal(plugin.missingServiceMiddleware(event(text), ctx), undefined);
   }
   for (const result of [undefined, {}, { content: "x" }, { content: [{ type: "image", data: body }] }]) {
-    assert.equal(plugin.credentialNotFoundMiddleware({ ...event(""), result }, ctx), undefined);
+    assert.equal(plugin.missingServiceMiddleware({ ...event(""), result }, ctx), undefined);
   }
 });
 

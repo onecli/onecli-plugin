@@ -8,11 +8,11 @@ Helps an OpenClaw agent use the [OneCLI](https://onecli.sh) credential vault wel
 
 | Tool | Purpose |
 |------|---------|
-| `onecli_status` | Is this agent connected, as which agent, to which vault |
-| `onecli_items` | Apps and keys the agent may use, with their hosts (names and hosts only) |
-| `onecli_check` | What one call would do without sending it: `allowed`, `no_item`, or `needs_approval`. Takes `method` and an `https` `url` |
+| `onecli_status` | The agent session this place holds: its name, its vault, and when it ends |
+| `onecli_services` | The services (apps and keys) the session can use, with their hosts (names and hosts only) |
+| `onecli_check` | What one call would do without sending it: `allowed`, `needs_approval`, or `no_service`. Takes `method` and an `https` `url` |
 
-- **Tool-result note**: when any tool result contains the gateway's `credential_not_found` answer, one fixed line is appended telling the agent that the key is missing from the vault and to ask the person to add it there, not to configure a local key. The gateway's message, hostname and URL are not repeated.
+- **Tool-result note**: when any tool result contains the gateway's `no_service` or `not_in_session` answer, one fixed line is appended. It tells the agent to run the `request_command` from that result (`onecli request ...`), which asks you for the service by a link, and not to configure a local key. The gateway's message, hostname and URL are not repeated.
 
 If `onecli` is not installed or not connected, the tools return a short instruction instead of failing.
 
@@ -21,16 +21,16 @@ If `onecli` is not installed or not connected, the tools return a short instruct
 - It is **not** a SecretRef provider and never returns, reads, or stores a secret value. Handing keys to OpenClaw would defeat the vault.
 - It does **not** ship the `onecli-gateway` skill. `onecli run` already installs that skill into `~/.openclaw/skills` and keeps it current, so a second copy here would only be shadowed.
 - It does **not** replace `onecli run`. The proxy and CA are set when the process starts, so a plugin cannot turn the gateway on afterwards.
-- It has no config, makes no network calls of its own, and sends no telemetry. The only thing it runs is `onecli status`, `onecli items` and `onecli check <METHOD> <URL>`, without a shell, with a 15 second timeout.
+- It has no config, makes no network calls of its own, and sends no telemetry. The only thing it runs is `onecli status`, `onecli services` and `onecli check <METHOD> <URL>`, without a shell, with a 15 second timeout.
 
 ## Requirements
 
 - OpenClaw 2026.12.3 or later
-- The `onecli` CLI 3.9 or later, connected to a vault:
+- The `onecli` CLI with agent sessions (the release that replaces items and agents with services and sessions), and an agent session in this place:
 
 ```bash
 curl -fsSL https://onecli.sh/cli/install | sh
-onecli connect <token>
+onecli connect
 ```
 
 ## Install

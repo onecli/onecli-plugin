@@ -8,7 +8,7 @@
     "onStartup": false
   },
   "contracts": {
-    "tools": ["onecli_status", "onecli_items", "onecli_check"],
+    "tools": ["onecli_status", "onecli_services", "onecli_check"],
     "agentToolResultMiddleware": ["openclaw", "codex", "agentsapi"]
   },
   "configSchema": {
