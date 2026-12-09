@@ -26,7 +26,7 @@ If `onecli` is not installed or not connected, the tools return a short instruct
 ## Requirements
 
 - OpenClaw 2026.12.3 or later
-- The `onecli` CLI with agent sessions (the release that replaces items and agents with services and sessions), and an agent session in this place:
+- The `onecli` CLI 3.10 or later, and an agent session in this place:
 
 ```bash
 curl -fsSL https://onecli.sh/cli/install | sh

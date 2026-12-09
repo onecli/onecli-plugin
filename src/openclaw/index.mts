@@ -46,7 +46,7 @@ export function outcomeToResult(outcome: CliOutcome): ToolResult {
     case "timeout":
       return text("onecli did not answer in time. Try again later.", { ok: false, reason: "timeout" });
     case "error": {
-      const hint = outcome.code === "USAGE_ERROR" ? " This needs a onecli with agent sessions: run `onecli update`." : "";
+      const hint = outcome.code === "USAGE_ERROR" ? " This needs onecli 3.10 or later: run `onecli update`." : "";
       const answer = outcome.data === undefined ? "" : `\n${JSON.stringify(outcome.data, null, 2)}`;
       return text(`onecli failed (${outcome.code}): ${outcome.message}.${hint}${answer}`, {
         ok: false,
