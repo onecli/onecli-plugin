@@ -1,5 +1,7 @@
 # OneCLI Agent Plugins
 
+[Website](https://onecli.sh) · [Docs](https://onecli.sh/docs) · [Pricing](https://onecli.sh/pricing)
+
 Connect AI coding agents to external APIs without managing credentials. The OneCLI gateway injects stored credentials into outbound requests automatically, so you don't need API keys in your environment or OAuth flows in your terminal.
 
 This repo ships the OneCLI gateway plugin for two agent platforms from a single shared codebase:
