@@ -136,11 +136,16 @@ async function runOnecli(args, options = {}) {
 
 // src/openclaw/middleware.mts
 var MISSING_SERVICE_NOTE = "[OneCLI] This agent session has no service for this host. Run the `request_command` from this result (`onecli request ...`): it prints a link for your person and waits for their answer. Show them the link, then retry the call. Do not configure a local API key, token, or credential file for it.";
-var MISSING_SERVICE = /\\*"error\\*"\s*:\s*\\*"(?:no_service|not_in_session)\\*"/;
+var SESSION_STOPPED_NOTE = "[OneCLI] This agent session has ended, run out, or been paused, so the call was not sent. Run `onecli status` to see which, and tell your person: only they can start a new session or turn this one on again. Do not retry in a loop, and do not configure a local API key, token, or credential file.";
+var label = (names) => new RegExp(`\\\\*"error\\\\*"\\s*:\\s*\\\\*"(?:${names})\\\\*"`);
+var NOTES = [
+  { pattern: label("no_service|not_in_session"), note: MISSING_SERVICE_NOTE },
+  { pattern: label("session_over|session_paused"), note: SESSION_STOPPED_NOTE }
+];
 var MAX_SCAN_CHARS = 256 * 1024;
-function hasMissingService(result) {
+function gatewayNoteFor(result) {
   if (!result || !Array.isArray(result.content)) {
-    return false;
+    return void 0;
   }
   const texts = [];
   for (const part of result.content) {
@@ -149,18 +154,28 @@ function hasMissingService(result) {
       texts.push(record.text);
     }
   }
-  if (texts.some((text2) => text2.includes(MISSING_SERVICE_NOTE))) {
-    return false;
-  }
-  return texts.some((text2) => MISSING_SERVICE.test(text2.slice(0, MAX_SCAN_CHARS)));
-}
-function missingServiceMiddleware(event) {
-  if (!hasMissingService(event.result)) {
+  if (texts.some((text2) => NOTES.some(({ note }) => text2.includes(note)))) {
     return void 0;
   }
-  const content = [...event.result.content, { type: "text", text: MISSING_SERVICE_NOTE }];
+  for (const { pattern, note } of NOTES) {
+    if (texts.some((text2) => pattern.test(text2.slice(0, MAX_SCAN_CHARS)))) {
+      return note;
+    }
+  }
+  return void 0;
+}
+function hasMissingService(result) {
+  return gatewayNoteFor(result) === MISSING_SERVICE_NOTE;
+}
+function gatewayNoteMiddleware(event) {
+  const note = gatewayNoteFor(event.result);
+  if (!note) {
+    return void 0;
+  }
+  const content = [...event.result.content, { type: "text", text: note }];
   return { result: { ...event.result, content } };
 }
+var missingServiceMiddleware = gatewayNoteMiddleware;
 
 // src/openclaw/index.mts
 var TOOL_NAMES = ["onecli_status", "onecli_services", "onecli_check"];
@@ -247,7 +262,7 @@ var openclaw_default = definePluginEntry({
       promptGuidance: PROMPT_GUIDANCE,
       workspaceAccess: false
     });
-    api.registerAgentToolResultMiddleware(missingServiceMiddleware);
+    api.registerAgentToolResultMiddleware(gatewayNoteMiddleware);
   }
 });
 export {
@@ -257,10 +272,13 @@ export {
   MISSING_SERVICE_NOTE,
   NOT_CONNECTED_MESSAGE,
   NOT_INSTALLED_MESSAGE,
+  SESSION_STOPPED_NOTE,
   TOOL_NAMES,
   createOnecliTools,
   openclaw_default as default,
   defaultBins,
+  gatewayNoteFor,
+  gatewayNoteMiddleware,
   hasMissingService,
   missingServiceMiddleware,
   outcomeToResult,

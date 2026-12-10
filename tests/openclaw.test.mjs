@@ -243,6 +243,25 @@ test("middleware appends one fixed note on a missing service", () => {
   }
 });
 
+test("middleware appends the stopped-session note on session_over and session_paused", () => {
+  const event = (text) => ({ toolCallId: "1", toolName: "exec", args: {}, result: { content: [{ type: "text", text }] } });
+  for (const error of ["session_over", "session_paused"]) {
+    const body = JSON.stringify({ error, message: "Private words https://app.onecli.sh/x" });
+    const out = plugin.gatewayNoteMiddleware(event(`HTTP/1.1 401\n${body}`));
+    assert.equal(out.result.content.at(-1).text, plugin.SESSION_STOPPED_NOTE);
+    assert.equal(plugin.gatewayNoteMiddleware({ ...event(body), result: out.result }), undefined);
+  }
+  for (const leak of ["Private words", "app.onecli.sh", "http"]) {
+    assert.ok(!plugin.SESSION_STOPPED_NOTE.includes(leak));
+  }
+  assert.match(plugin.SESSION_STOPPED_NOTE, /onecli status/);
+  assert.match(plugin.SESSION_STOPPED_NOTE, /do not configure a local API key/);
+  // A missing service still gets its own note, and one result gets one note.
+  const both = plugin.gatewayNoteMiddleware(event('{"error":"no_service"} {"error":"session_over"}'));
+  assert.equal(both.result.content.length, 2);
+  assert.equal(both.result.content[1].text, plugin.MISSING_SERVICE_NOTE);
+});
+
 test("no em dashes in shipped files", () => {
   for (const file of ["README.md", "openclaw.plugin.json", "package.json", "dist/index.js"]) {
     assert.ok(!readFileSync(join(PLUGIN, file), "utf8").includes("\u2014"), file);

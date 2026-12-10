@@ -14,7 +14,7 @@ import {
   type CliOutcome,
   type RunOptions,
 } from "./cli.mjs";
-import { missingServiceMiddleware } from "./middleware.mjs";
+import { gatewayNoteMiddleware } from "./middleware.mjs";
 import type { OnecliTool, ToolResult } from "./types.mjs";
 
 export * from "./cli.mjs";
@@ -122,6 +122,6 @@ export default definePluginEntry({
       promptGuidance: PROMPT_GUIDANCE,
       workspaceAccess: false,
     });
-    api.registerAgentToolResultMiddleware(missingServiceMiddleware);
+    api.registerAgentToolResultMiddleware(gatewayNoteMiddleware);
   },
 });
