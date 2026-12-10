@@ -243,23 +243,47 @@ test("middleware appends one fixed note on a missing service", () => {
   }
 });
 
-test("middleware appends the stopped-session note on session_over and session_paused", () => {
+test("an ended session and a paused one get different notes", () => {
   const event = (text) => ({ toolCallId: "1", toolName: "exec", args: {}, result: { content: [{ type: "text", text }] } });
-  for (const error of ["session_over", "session_paused"]) {
+  const cases = { session_over: plugin.SESSION_OVER_NOTE, session_paused: plugin.SESSION_PAUSED_NOTE };
+  for (const [error, note] of Object.entries(cases)) {
     const body = JSON.stringify({ error, message: "Private words https://app.onecli.sh/x" });
     const out = plugin.gatewayNoteMiddleware(event(`HTTP/1.1 401\n${body}`));
-    assert.equal(out.result.content.at(-1).text, plugin.SESSION_STOPPED_NOTE);
+    assert.equal(out.result.content.at(-1).text, note);
     assert.equal(plugin.gatewayNoteMiddleware({ ...event(body), result: out.result }), undefined);
+    for (const leak of ["Private words", "app.onecli.sh", "http"]) {
+      assert.ok(!note.includes(leak));
+    }
+    assert.match(note, /do not configure a\s+local API key/);
   }
-  for (const leak of ["Private words", "app.onecli.sh", "http"]) {
-    assert.ok(!plugin.SESSION_STOPPED_NOTE.includes(leak));
-  }
-  assert.match(plugin.SESSION_STOPPED_NOTE, /onecli status/);
-  assert.match(plugin.SESSION_STOPPED_NOTE, /do not configure a local API key/);
+  // Ended: the person starts a new one. Paused: it comes back, so no new one.
+  assert.match(plugin.SESSION_OVER_NOTE, /onecli connect/);
+  assert.doesNotMatch(plugin.SESSION_PAUSED_NOTE, /onecli connect/);
+  assert.match(plugin.SESSION_PAUSED_NOTE, /do not start a new session/);
   // A missing service still gets its own note, and one result gets one note.
   const both = plugin.gatewayNoteMiddleware(event('{"error":"no_service"} {"error":"session_over"}'));
   assert.equal(both.result.content.length, 2);
   assert.equal(both.result.content[1].text, plugin.MISSING_SERVICE_NOTE);
+});
+
+test("onecli_status says when the session ends, and nothing for one with no end", async () => {
+  const ends = fakeOnecli("status-ends", `echo '{"connected":true,"name":"x","expires_at":"2027-01-02T03:04:05.678Z"}'`);
+  const withEnd = await tool(plugin.createOnecliTools({ bins: [ends] }), "onecli_status").execute("call", {});
+  assert.equal(withEnd.content.length, 2);
+  assert.match(withEnd.content[1].text, /ends at 2027-01-02T03:04:05\.678Z/);
+  assert.match(withEnd.content[1].text, /onecli request --more-time/);
+  assert.equal(withEnd.details.data.connected, true);
+
+  for (const body of ['{"connected":true,"expires_at":null}', '{"connected":true}', '{"connected":true,"expires_at":"soon"}']) {
+    const bin = fakeOnecli("status-open", `echo '${body}'`);
+    const result = await tool(plugin.createOnecliTools({ bins: [bin] }), "onecli_status").execute("call", {});
+    assert.equal(result.content.length, 1);
+  }
+  // Only status carries it, and only when the CLI answered.
+  const services = await tool(plugin.createOnecliTools({ bins: [ends] }), "onecli_services").execute("call", {});
+  assert.equal(services.content.length, 1);
+  const failed = await tool(plugin.createOnecliTools({ bins: [MISSING] }), "onecli_status").execute("call", {});
+  assert.equal(failed.content.length, 1);
 });
 
 test("no em dashes in shipped files", () => {

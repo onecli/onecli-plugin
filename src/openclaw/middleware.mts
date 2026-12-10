@@ -1,7 +1,8 @@
 // Tool-result middleware: when a tool result carries one of the OneCLI
 // gateway's answers that an agent can act on, append one fixed note.
 //   no_service, not_in_session    the session has no service for the host
-//   session_over, session_paused  the session itself no longer works
+//   session_over                  the session ended: only its person starts a new one
+//   session_paused                the session comes back by itself: do not start another
 // A note never repeats the gateway's message, hostname or URL.
 import type { AnyToolResult } from "./types.mjs";
 
@@ -10,17 +11,24 @@ export const MISSING_SERVICE_NOTE =
   "(`onecli request ...`): it prints a link for your person and waits for their answer. Show them the link, " +
   "then retry the call. Do not configure a local API key, token, or credential file for it.";
 
-export const SESSION_STOPPED_NOTE =
-  "[OneCLI] This agent session has ended, run out, or been paused, so the call was not sent. Run `onecli status` " +
-  "to see which, and tell your person: only they can start a new session or turn this one on again. " +
-  "Do not retry in a loop, and do not configure a local API key, token, or credential file.";
+export const SESSION_OVER_NOTE =
+  "[OneCLI] This agent session has ended or run out, so the call was not sent. Tell your person: only they can " +
+  "start a new one (`onecli connect` prints a link for them). Do not retry in a loop, and do not configure a " +
+  "local API key, token, or credential file.";
+
+// A paused session comes back by itself, so a new one would only add a second.
+export const SESSION_PAUSED_NOTE =
+  "[OneCLI] This agent session is paused, so the call was not sent. Nobody ended it: it works again by itself " +
+  "once what started it can use its vault again. Tell your person, and do not start a new session. Do not retry " +
+  "in a loop, and do not configure a local API key, token, or credential file.";
 
 // Each pattern matches {"error":"<label>"...} as plain JSON or as JSON nested
 // inside a JSON string (escaped quotes).
 const label = (names: string): RegExp => new RegExp(`\\\\*"error\\\\*"\\s*:\\s*\\\\*"(?:${names})\\\\*"`);
 const NOTES: readonly { pattern: RegExp; note: string }[] = [
   { pattern: label("no_service|not_in_session"), note: MISSING_SERVICE_NOTE },
-  { pattern: label("session_over|session_paused"), note: SESSION_STOPPED_NOTE },
+  { pattern: label("session_over"), note: SESSION_OVER_NOTE },
+  { pattern: label("session_paused"), note: SESSION_PAUSED_NOTE },
 ];
 const MAX_SCAN_CHARS = 256 * 1024;
 

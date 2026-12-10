@@ -58,6 +58,28 @@ export function outcomeToResult(outcome: CliOutcome): ToolResult {
   }
 }
 
+/**
+ * What to add to a status answer: when the session ends, so the person can
+ * keep it longer while it is still live. Nothing for a session with no end.
+ */
+export function sessionEndNote(data: unknown): string | undefined {
+  const raw = (data as { expires_at?: unknown } | null)?.expires_at;
+  if (typeof raw !== "string" || Number.isNaN(Date.parse(raw))) {
+    return undefined;
+  }
+  return (
+    `[OneCLI] This agent session ends at ${new Date(raw).toISOString()}. After that its calls stop working. ` +
+    "Tell your person before then: they can keep it longer in OneCLI, or you can ask with " +
+    "`onecli request --more-time <how long>` while the session is still live."
+  );
+}
+
+function withSessionEnd(result: ToolResult): ToolResult {
+  const details = result.details as { ok?: unknown; data?: unknown };
+  const note = details.ok === true ? sessionEndNote(details.data) : undefined;
+  return note ? { ...result, content: [...result.content, { type: "text", text: note }] } : result;
+}
+
 const NO_PARAMETERS = { type: "object", properties: {}, additionalProperties: false };
 
 export function createOnecliTools(options: RunOptions = {}): OnecliTool[] {
@@ -70,7 +92,7 @@ export function createOnecliTools(options: RunOptions = {}): OnecliTool[] {
       description:
         "Show this place's OneCLI agent session: its name, its vault and gateway, and when it ends. Read-only. Never returns secret values.",
       parameters: NO_PARAMETERS,
-      execute: (_id, _params, signal) => run(["status"], signal),
+      execute: async (_id, _params, signal) => withSessionEnd(await run(["status"], signal)),
     },
     {
       name: "onecli_services",

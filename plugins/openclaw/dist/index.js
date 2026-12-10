@@ -136,11 +136,13 @@ async function runOnecli(args, options = {}) {
 
 // src/openclaw/middleware.mts
 var MISSING_SERVICE_NOTE = "[OneCLI] This agent session has no service for this host. Run the `request_command` from this result (`onecli request ...`): it prints a link for your person and waits for their answer. Show them the link, then retry the call. Do not configure a local API key, token, or credential file for it.";
-var SESSION_STOPPED_NOTE = "[OneCLI] This agent session has ended, run out, or been paused, so the call was not sent. Run `onecli status` to see which, and tell your person: only they can start a new session or turn this one on again. Do not retry in a loop, and do not configure a local API key, token, or credential file.";
+var SESSION_OVER_NOTE = "[OneCLI] This agent session has ended or run out, so the call was not sent. Tell your person: only they can start a new one (`onecli connect` prints a link for them). Do not retry in a loop, and do not configure a local API key, token, or credential file.";
+var SESSION_PAUSED_NOTE = "[OneCLI] This agent session is paused, so the call was not sent. Nobody ended it: it works again by itself once what started it can use its vault again. Tell your person, and do not start a new session. Do not retry in a loop, and do not configure a local API key, token, or credential file.";
 var label = (names) => new RegExp(`\\\\*"error\\\\*"\\s*:\\s*\\\\*"(?:${names})\\\\*"`);
 var NOTES = [
   { pattern: label("no_service|not_in_session"), note: MISSING_SERVICE_NOTE },
-  { pattern: label("session_over|session_paused"), note: SESSION_STOPPED_NOTE }
+  { pattern: label("session_over"), note: SESSION_OVER_NOTE },
+  { pattern: label("session_paused"), note: SESSION_PAUSED_NOTE }
 ];
 var MAX_SCAN_CHARS = 256 * 1024;
 function gatewayNoteFor(result) {
@@ -206,6 +208,18 @@ ${JSON.stringify(outcome.data, null, 2)}`;
     }
   }
 }
+function sessionEndNote(data) {
+  const raw = data?.expires_at;
+  if (typeof raw !== "string" || Number.isNaN(Date.parse(raw))) {
+    return void 0;
+  }
+  return `[OneCLI] This agent session ends at ${new Date(raw).toISOString()}. After that its calls stop working. Tell your person before then: they can keep it longer in OneCLI, or you can ask with \`onecli request --more-time <how long>\` while the session is still live.`;
+}
+function withSessionEnd(result) {
+  const details = result.details;
+  const note = details.ok === true ? sessionEndNote(details.data) : void 0;
+  return note ? { ...result, content: [...result.content, { type: "text", text: note }] } : result;
+}
 var NO_PARAMETERS = { type: "object", properties: {}, additionalProperties: false };
 function createOnecliTools(options = {}) {
   const run = async (args, signal) => outcomeToResult(await runOnecli(args, { ...options, signal: signal ?? options.signal }));
@@ -215,7 +229,7 @@ function createOnecliTools(options = {}) {
       label: "OneCLI status",
       description: "Show this place's OneCLI agent session: its name, its vault and gateway, and when it ends. Read-only. Never returns secret values.",
       parameters: NO_PARAMETERS,
-      execute: (_id, _params, signal) => run(["status"], signal)
+      execute: async (_id, _params, signal) => withSessionEnd(await run(["status"], signal))
     },
     {
       name: "onecli_services",
@@ -272,7 +286,8 @@ export {
   MISSING_SERVICE_NOTE,
   NOT_CONNECTED_MESSAGE,
   NOT_INSTALLED_MESSAGE,
-  SESSION_STOPPED_NOTE,
+  SESSION_OVER_NOTE,
+  SESSION_PAUSED_NOTE,
   TOOL_NAMES,
   createOnecliTools,
   openclaw_default as default,
@@ -283,6 +298,7 @@ export {
   missingServiceMiddleware,
   outcomeToResult,
   runOnecli,
+  sessionEndNote,
   validateHttpsUrl,
   validateMethod
 };
