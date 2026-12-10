@@ -33,4 +33,19 @@ export default defineConfig([
     "plugins/codex/hooks"
   ),
   bundle(["src/codex/onecli-codex-env.mts"], "plugins/codex/bin"),
+  // OpenClaw loads the plugin entry inside its own process and provides the
+  // SDK, so `openclaw/*` stays external. Everything else is bundled.
+  {
+    entry: { index: "src/openclaw/index.mts" },
+    outDir: "plugins/openclaw/dist",
+    format: ["esm"],
+    outExtension: () => ({ js: ".js" }),
+    bundle: true,
+    splitting: false,
+    external: [/^openclaw(\/|$)/],
+    sourcemap: false,
+    dts: false,
+    clean: true,
+    target: "node22",
+  },
 ]);
