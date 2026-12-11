@@ -4,6 +4,8 @@
 Runs the built hook scripts with a fake home directory and asserts on their
 output, on the files they touch, on manifests, skills, and docs.
 """
+from __future__ import annotations
+
 import json
 import re
 import os
@@ -11,8 +13,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
@@ -26,31 +26,53 @@ RUN_ENV = {
 }
 
 
-class RecordingHandler(BaseHTTPRequestHandler):
-    def log_message(self, format: str, *args) -> None:
-        return
+# Built from parts so a secret scanner does not flag a made-up token.
+FAKE_AGENT_TOKEN = "oc_" + "agent_" + "FAKE"
 
-    def do_GET(self) -> None:
-        self.server.requests.append(self.path)
-        self.send_error(404)
+# One table for every place that answers "is the gateway active": the hooks
+# and the check the setup and status docs run.
+GATEWAY_CASES: list[tuple[dict[str, str], bool]] = [
+    (RUN_ENV, True),
+    ({"ONECLI_GATEWAY": "true"}, True),
+    # `onecli attach` with a self-hosted gateway on its own host and port.
+    ({"HTTPS_PROXY": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"}, True),
+    # attach sets both casings; the lowercase one alone is enough.
+    ({"https_proxy": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"}, True),
+    ({"HTTPS_PROXY": f"http://{FAKE_AGENT_TOKEN}@gw.example.test:8443"}, True),
+    # The forwarder of `onecli run` or `onecli exec`, without ONECLI_GATEWAY.
+    ({"HTTPS_PROXY": "http://onecli:pw@127.0.0.1:41234"}, True),
+    ({"HTTPS_PROXY": "http://onecli:pw@localhost:41234"}, True),
+    ({"HTTPS_PROXY": "http://onecli:pw@[::1]:41234"}, True),
+    ({"HTTPS_PROXY": "http://onecli:pw@127.1:41234"}, True),
+    ({"HTTPS_PROXY": "http://onecli:pw@[0:0:0:0:0:0:0:1]:41234"}, True),
+    ({"HTTPS_PROXY": "http://onecli:pw@[::ffff:127.0.0.1]:41234"}, True),
+    # `onecli exec --service-id` names the service as the forwarder user.
+    ({"HTTPS_PROXY": "http://service-svc_123:pw@127.0.0.1:41234"}, True),
+    # A plain proxy on the old gateway port, with no token.
+    ({"HTTPS_PROXY": "http://corp-proxy:10255"}, False),
+    # The forwarder user, but not on this machine.
+    ({"HTTPS_PROXY": "http://onecli:pw@proxy.example.com:41234"}, False),
+    ({"HTTPS_PROXY": "http://service-svc_123:pw@proxy.example.com:41234"}, False),
+    ({"HTTPS_PROXY": "http://service-:pw@127.0.0.1:41234"}, False),
+    # The token word somewhere other than the user or password.
+    ({"HTTPS_PROXY": "http://oc_agent_x.example.com:8443"}, False),
+    ({"HTTPS_PROXY": "http://corp-proxy:8443/oc_agent_x"}, False),
+    ({"HTTPS_PROXY": "not a url"}, False),
+    ({"ONECLI_GATEWAY": "1"}, False),
+    ({}, False),
+]
 
 
 class Home:
-    """A fake home plus a fake OneCLI API that records any request made to it.
-
-    The hooks must never call it: a request here fails the test."""
+    """A fake home directory. That the hooks make no network call is checked
+    on the built files (assert_no_network)."""
 
     def __enter__(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.path = Path(self._tmp.name)
-        self.api = ThreadingHTTPServer(("127.0.0.1", 0), RecordingHandler)
-        self.api.requests = []
-        threading.Thread(target=self.api.serve_forever, daemon=True).start()
         return self
 
     def __exit__(self, *exc):
-        self.api.shutdown()
-        self.api.server_close()
         self._tmp.cleanup()
 
     def env(self, extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -72,7 +94,6 @@ class Home:
         ):
             env.pop(key, None)
         env["HOME"] = str(self.path)
-        env["ONECLI_API_HOST"] = f"http://127.0.0.1:{self.api.server_address[1]}"
         env.update(extra or {})
         return env
 
@@ -230,6 +251,8 @@ def assert_manifests_and_hooks() -> str:
         check(not (CLAUDE / "hooks" / built).exists(), f"stale built hook: claude/{built}")
         check(not (CODEX / "hooks" / built).exists(), f"stale built hook: codex/{built}")
     check(not (CODEX / "bin").exists(), "codex env helper must be gone")
+    for plugin in (CLAUDE, CODEX):
+        check((plugin / "scripts" / "gateway-check.mjs").exists(), f"{plugin.name}: gateway check missing")
     return command
 
 
@@ -271,6 +294,12 @@ def assert_workflow_docs() -> None:
         "onecli request",
         "/onecli-connect",
         "Paste it",
+        # Never words of the 3.x gateway.
+        "retry_after_secs",
+        "multiple_connections",
+        "x-onecli-connection-id",
+        "claim_url",
+        "app_not_connected",
     ]
     for path in plugin_text_files():
         text = path.read_text()
@@ -297,34 +326,33 @@ def assert_workflow_docs() -> None:
         assert_contains(path, ["onecli status", "onecli services"])
 
 
-def gateway_check(path: str) -> str:
-    match = re.search(r'```bash\n(case "\$ONECLI_GATEWAY.*?esac)\n```', read(path), re.S)
-    check(match is not None, f"{path} has no gateway check")
-    return match.group(1)
+CLAUDE_CHECK = 'node "${CLAUDE_PLUGIN_ROOT}/scripts/gateway-check.mjs"'
+CODEX_CHECK = 'node "<plugin root>/scripts/gateway-check.mjs"'
 
 
-def assert_doc_gateway_check() -> None:
-    cases = [
-        ({"ONECLI_GATEWAY": "true"}, True),
-        ({"HTTPS_PROXY": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"}, True),
-        ({"https_proxy": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"}, True),
-        ({"HTTPS_PROXY": "http://dana-mbp:10255"}, False),
-        ({}, False),
+def assert_doc_gateway_check(node: str) -> None:
+    # The docs run the plugin's own check, never a copy of the rule.
+    docs = [
+        ("plugins/claude/commands/setup.md", CLAUDE_CHECK, CLAUDE, "CLAUDE_PLUGIN_ROOT"),
+        ("plugins/claude/commands/status.md", CLAUDE_CHECK, CLAUDE, "CLAUDE_PLUGIN_ROOT"),
+        ("plugins/codex/skills/onecli-setup/SKILL.md", CODEX_CHECK, CODEX, None),
+        ("plugins/codex/skills/onecli-status/SKILL.md", CODEX_CHECK, CODEX, None),
     ]
-    for path in (
-        "plugins/claude/commands/setup.md",
-        "plugins/claude/commands/status.md",
-        "plugins/codex/skills/onecli-setup/SKILL.md",
-        "plugins/codex/skills/onecli-status/SKILL.md",
-    ):
-        script = gateway_check(path)
-        for extra, active in cases:
+    for path, line, plugin, root_var in docs:
+        text = read(path)
+        check(line in text, f"{path} must run the plugin's gateway check")
+        check("ONECLI_GATEWAY|" not in text, f"{path} must not copy the rule into shell")
+        if root_var:
+            script, extra_root = line, {root_var: str(plugin)}
+        else:
+            script, extra_root = line.replace("<plugin root>", str(plugin)), {}
+        for extra, active in GATEWAY_CASES:
             with Home() as home:
-                out = run_checked(script, env=home.env(extra), cwd=REPO, shell=True).stdout
-            check(
-                out.startswith("GATEWAY: active") == active,
-                f"{path}: wrong answer {out.strip()!r} for {extra}",
-            )
+                out = run_checked(
+                    script, env=home.env({**extra_root, **extra}), cwd=REPO, shell=True
+                ).stdout
+            want = "GATEWAY: active\n" if active else "GATEWAY: not active\n"
+            check(out == want, f"{path}: wrong answer {out.strip()!r} for {extra}")
     assert_contains(
         "plugins/codex/skills/onecli-gateway/SKILL.md",
         [
@@ -336,12 +364,15 @@ def assert_doc_gateway_check() -> None:
             "onecli-managed",
             "Set file permissions to `0600`.",
             "connect_url",
-            "claim_url",
-            "multiple_connections",
-            "x-onecli-connection-id",
+            "no_service",
+            "multiple_services",
+            "x-onecli-service-id",
             "blocked_by_policy",
+            "blocked_by_default_policy",
             "rate_limited",
-            "retry_after_secs",
+            "Retry-After",
+            "session_paused",
+            "session_over",
             "Never ask the user for service API keys or OAuth tokens.",
             "Respect gateway policy errors.",
         ],
@@ -354,8 +385,8 @@ def assert_doc_gateway_check() -> None:
             "### Fan-Out",
             "### Aggregation",
             "set +e",
-            "retry_after_secs",
-            "x-onecli-connection-id",
+            "Retry-After",
+            "x-onecli-service-id",
             "Get one API call working before chaining services.",
             "Design write operations to be safely re-run.",
         ],
@@ -378,9 +409,30 @@ def assert_node_syntax(node: str) -> None:
     scripts = [
         CLAUDE / "hooks" / "session-start.mjs",
         CODEX / "hooks" / "session-start.mjs",
+        CLAUDE / "scripts" / "gateway-check.mjs",
+        CODEX / "scripts" / "gateway-check.mjs",
     ]
     for script in scripts:
         run_checked([node, "--check", str(script)], env=os.environ.copy(), cwd=REPO)
+
+
+def built_scripts() -> list[Path]:
+    return sorted(p for plugin in (CLAUDE, CODEX) for p in plugin.rglob("*.mjs"))
+
+
+def assert_no_network() -> None:
+    # Every built file is bundled (tsup noExternal), so any way out to the
+    # network or to another process would show up as one of these.
+    banned = re.compile(
+        r"""node:(?:https?|http2|net|tls|dgram|dns|child_process|worker_threads)\b"""
+        r"""|from\s*["'](?:https?|http2|net|tls|dgram|dns|child_process)["']"""
+        r"""|\bfetch\s*\(|\bWebSocket\b|\bXMLHttpRequest\b|\bimport\s*\("""
+    )
+    scripts = built_scripts()
+    check(len(scripts) == 4, f"unexpected built files: {scripts}")
+    for script in scripts:
+        found = banned.findall(script.read_text())
+        check(not found, f"{script.relative_to(REPO)} can reach the network: {found}")
 
 
 def run_hook(node: str, plugin: Path, home: Home, extra: dict[str, str] | None = None) -> str:
@@ -390,7 +442,6 @@ def run_hook(node: str, plugin: Path, home: Home, extra: dict[str, str] | None =
         cwd=plugin,
         input_text=json.dumps({"hook_event_name": "SessionStart", "session_id": "sess_test"}),
     )
-    check(not home.api.requests, f"hook made a network call: {home.api.requests}")
     return result.stdout
 
 
@@ -417,30 +468,14 @@ def assert_claude_active_under_onecli_run(node: str) -> None:
         check("systemMessage" not in payload, "ONECLI_GATEWAY=true must count as active")
 
 
-# Built from parts so a secret scanner does not flag a made-up token.
-FAKE_AGENT_TOKEN = "oc_" + "agent_" + "FAKE"
-
-
-def assert_claude_detects_gateway_proxy(node: str) -> None:
-    active = [
-        # `onecli attach` with a self-hosted gateway on its own host and port.
-        {"HTTPS_PROXY": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"},
-        # attach sets both casings; the lowercase one alone is enough.
-        {"https_proxy": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"},
-        {"HTTPS_PROXY": "http://onecli:pw@[::1]:41234"},
-    ]
-    not_active = [
-        # A plain proxy on the old gateway port, with no token.
-        {"HTTPS_PROXY": "http://dana-mbp:10255"},
-        # The forwarder user, but not on this machine.
-        {"HTTPS_PROXY": "http://onecli:pw@proxy.example.com:41234"},
-        {"HTTPS_PROXY": "not a url"},
-    ]
-    for extra in active + not_active:
+def assert_hooks_detect_gateway(node: str) -> None:
+    for extra, active in GATEWAY_CASES:
         with Home() as home:
             payload = run_claude(node, home, extra)
-            is_active = "systemMessage" not in payload
-            check(is_active == (extra in active), f"wrong detection for {extra}")
+            check(("systemMessage" not in payload) == active, f"claude: wrong detection for {extra}")
+        with Home() as home:
+            out = run_hook(node, CODEX, home, extra)
+            check(out.startswith("OneCLI Gateway active.") == active, f"codex: wrong detection for {extra}")
 
 
 def write_old_key(home: Home) -> Path:
@@ -495,7 +530,7 @@ def assert_legacy_files_removed(node: str) -> None:
 
         # A BASH_ENV that is not ours stays.
         with Home() as home:
-            _, settings = write_legacy(home, "/etc/dana-profile.sh")
+            _, settings = write_legacy(home, "/etc/corp-profile.sh")
             before = settings.read_text()
             run_hook(node, plugin, home)
             check(settings.read_text() == before, f"{plugin.name}: a BASH_ENV not ours must stay")
@@ -507,6 +542,36 @@ def assert_legacy_files_removed(node: str) -> None:
             settings.write_text(json.dumps({"env": {"BASH_ENV": str(home.path / ".onecli" / "env.sh")}}))
             run_hook(node, plugin, home)
             check(load_json(settings) == {}, f"{plugin.name}: empty env must be dropped")
+
+
+def assert_legacy_settings_edge_cases(node: str) -> None:
+    for plugin in (CLAUDE, CODEX):
+        # Settings Claude Code would not take: left exactly as they are.
+        for body in ("{not json", "null", "[]", '{"env": null}', '{"env": ["BASH_ENV"]}', '"text"'):
+            with Home() as home:
+                settings = home.path / ".claude" / "settings.json"
+                settings.parent.mkdir(parents=True)
+                settings.write_text(body)
+                run_hook(node, plugin, home)
+                check(settings.read_text() == body, f"{plugin.name}: {body!r} must stay as it is")
+                check(home.files() == [".claude/settings.json"], f"{plugin.name}: stray files {home.files()}")
+
+        # A symlinked settings.json is edited where it points, the link stays.
+        with Home() as home:
+            env_sh = str(home.path / ".onecli" / "env.sh")
+            real = home.path / "dotfiles" / "claude-settings.json"
+            real.parent.mkdir(parents=True)
+            real.write_text(json.dumps({"env": {"BASH_ENV": env_sh, "FOO": "bar"}}))
+            link = home.path / ".claude" / "settings.json"
+            link.parent.mkdir(parents=True)
+            link.symlink_to(real)
+            run_hook(node, plugin, home)
+            check(link.is_symlink(), f"{plugin.name}: the settings link must stay a link")
+            check(load_json(real) == {"env": {"FOO": "bar"}}, f"{plugin.name}: target not edited")
+            check(
+                sorted(p.name for p in real.parent.iterdir()) == ["claude-settings.json"],
+                f"{plugin.name}: temp file left behind",
+            )
 
 
 def assert_codex_session_start(node: str) -> None:
@@ -540,12 +605,14 @@ def main() -> int:
     command = assert_manifests_and_hooks()
     assert_skill_inventory()
     assert_workflow_docs()
-    assert_doc_gateway_check()
     assert_node_syntax(node)
+    assert_no_network()
+    assert_doc_gateway_check(node)
     assert_claude_active_under_onecli_run(node)
-    assert_claude_detects_gateway_proxy(node)
+    assert_hooks_detect_gateway(node)
     assert_claude_not_active_names_the_command(node)
     assert_legacy_files_removed(node)
+    assert_legacy_settings_edge_cases(node)
     assert_codex_session_start(node)
     assert_codex_plugin_root_hook_command(node, command)
     print(
@@ -560,11 +627,13 @@ def main() -> int:
                     "integration_workflow_guidance",
                     "provider_matrix",
                     "node_syntax",
+                    "no_network",
                     "doc_gateway_check",
                     "claude_active_under_onecli_run",
-                    "claude_detects_gateway_proxy",
+                    "hooks_detect_gateway",
                     "claude_not_active_names_the_command",
                     "legacy_files_removed",
+                    "legacy_settings_edge_cases",
                     "codex_session_start",
                     "codex_plugin_root_hook_command",
                 ],

@@ -50,7 +50,7 @@ The plugin holds no key and makes no network call. Its `SessionStart` hook check
 
 ## Development
 
-The hook script (`hooks/session-start.mjs`) is a built artifact. Edit the TypeScript sources in `../../src/` and run `npm run build` from the repo root. Tests: `npm run test` (covers manifest wiring, the hook's output and the removal of 0.2.x files).
+The hook (`hooks/session-start.mjs`) and the gateway check the setup and status skills run (`scripts/gateway-check.mjs`) are built artifacts. Edit the TypeScript sources in `../../src/` and run `npm run build` from the repo root. Tests: `npm run test` (covers manifest wiring, the hook's output and the removal of 0.2.x files).
 
 ## License
 

@@ -20,8 +20,10 @@ sets `ONECLI_GATEWAY=true` and points `HTTPS_PROXY` at a local forwarder for
 Codex and every command it runs. The forwarder adds the session's token, so
 no command here ever holds it.
 
-If `ONECLI_GATEWAY` is not `true`, the gateway is not active in this thread.
-Use the onecli-setup skill to tell the user how to start it.
+A proxy set by `onecli attach` counts too. The session start message says
+which it is. When unsure, run the check in the onecli-status skill. When the
+gateway is not active, use the onecli-setup skill to tell the user how to
+start it.
 
 ## Making Requests
 
@@ -86,13 +88,22 @@ If a request returns 401, 403, or a gateway error:
 
 - If the JSON body contains `connect_url`, show that URL to the user and retry
   after they connect.
-- If the JSON body contains `claim_url`, show that URL to the user and retry
-  after they claim the project.
-- If the gateway returns `multiple_connections`, ask which account to use, then
-  retry with `x-onecli-connection-id`.
-- If the gateway returns `blocked_by_policy`, show the policy name and reason.
-  Do not retry or circumvent it.
-- If the gateway returns `rate_limited`, wait for `retry_after_secs`.
+- `no_service` or `permission_not_set`: run `onecli services` to see what this
+  session can use, and ask the user to add or allow the service in the OneCLI
+  dashboard.
+- `multiple_services` (409): pick the service from the `services` list and
+  retry with the `x-onecli-service-id` header. Ask the user when you cannot
+  tell.
+- `blocked_by_policy` or `blocked_by_default_policy` (403): show the rule. Do
+  not retry or circumvent it.
+- `manual_approval_denied` (403): a person said no. Tell the user, do not
+  retry.
+- `rate_limited` or `throttled` (429): wait the seconds in the `Retry-After`
+  header, then retry.
+- `session_paused` (401): the session works again once its starter can use
+  the vault. Tell the user, do not restart.
+- `session_over` (401): the agent session ended. Tell the user to start Codex
+  again with `onecli run -- codex`.
 
 ## Rules
 

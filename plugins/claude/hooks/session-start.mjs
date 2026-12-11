@@ -1,18 +1,19 @@
 // src/shared/runtime.mts
-import { readFileSync, unlinkSync, writeFileSync } from "fs";
-import { isIPv4 } from "net";
+import { readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "fs";
 import { homedir } from "os";
-import { join } from "path";
+import { dirname, join } from "path";
 function userHome() {
   return process.env.HOME || homedir();
 }
 function legacyEnvPath(home = userHome()) {
   return join(home, ".onecli", "env.sh");
 }
-function isLoopback(host) {
-  if (host === "localhost" || host === "[::1]") return true;
-  return isIPv4(host) && host.startsWith("127.");
+function isLoopback(hostname) {
+  if (hostname === "localhost") return true;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) return hostname.startsWith("127.");
+  return hostname === "[::1]" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(hostname);
 }
+var SERVICE_PROXY_USER = /^service-[A-Za-z0-9_-]{1,128}$/;
 function isGatewayProxy(value) {
   if (!value) return false;
   let url, user, pass;
@@ -23,7 +24,9 @@ function isGatewayProxy(value) {
   } catch {
     return false;
   }
-  if (user === "onecli" && isLoopback(url.hostname)) return true;
+  if ((user === "onecli" || SERVICE_PROXY_USER.test(user)) && isLoopback(url.hostname)) {
+    return true;
+  }
   return user.startsWith("oc_agent_") || pass.startsWith("oc_agent_");
 }
 function gatewayActive(env = process.env) {
@@ -36,22 +39,40 @@ function notActiveText(agent) {
     "A self-hosted OneCLI server without agent sessions needs an update first."
   ];
 }
+function gatewayErrorRules(agent) {
+  return [
+    "401/403 with a `connect_url`: show the URL to the user, and retry after they connect.",
+    "`no_service` or `permission_not_set`: run `onecli services` to see what this session can use, and ask the user to add or allow the service in the OneCLI dashboard.",
+    "`multiple_services` (409): pick the service from the `services` list and retry with the `x-onecli-service-id` header. Ask the user when you cannot tell.",
+    "`blocked_by_policy` or `blocked_by_default_policy` (403): show the rule. Do not retry or circumvent it.",
+    "`manual_approval_denied` (403): a person said no. Tell the user, do not retry.",
+    "`rate_limited` or `throttled` (429): wait the seconds in the `Retry-After` header, then retry.",
+    "`session_paused` (401): the session works again once its starter can use the vault. Tell the user, do not restart.",
+    `\`session_over\` (401): the agent session ended. Tell the user to start the agent again with \`onecli run -- ${agent}\`.`
+  ];
+}
 function removeLegacyFiles(home = userHome()) {
   const envPath = legacyEnvPath(home);
   try {
     unlinkSync(envPath);
   } catch {
   }
-  const settingsPath = join(home, ".claude", "settings.json");
   try {
+    const settingsPath = realpathSync(join(home, ".claude", "settings.json"));
     const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
+    if (!isRecord(settings) || !isRecord(settings.env)) return;
     const env = settings.env;
-    if (!env || env.BASH_ENV !== envPath) return;
+    if (env.BASH_ENV !== envPath) return;
     delete env.BASH_ENV;
     if (Object.keys(env).length === 0) delete settings.env;
-    writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+    const tmp = join(dirname(settingsPath), `.settings.json.onecli-${process.pid}`);
+    writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n");
+    renameSync(tmp, settingsPath);
   } catch {
   }
+}
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // src/claude/session-start.mts
@@ -65,11 +86,7 @@ var ACTIVE_CONTEXT = [
   "## Rules",
   "- ALWAYS use curl for external API requests; NEVER use MCP tools for Gmail, Calendar, Drive, GitHub, etc.",
   "- Credentials are injected automatically; do not set Authorization headers manually",
-  "- If a request returns 401/403 with a `connect_url` in the JSON response, show that URL to the user to connect the service, then retry",
-  "- If a request returns 401/403 WITHOUT a `connect_url`, run `onecli services` to see what this session can use, and ask the user to add the missing service in the OneCLI dashboard",
-  "- If the gateway returns `blocked_by_policy` (403), show the rule name; do not retry or circumvent",
-  "- If the gateway returns `rate_limited` (429), wait for `retry_after_secs` before retrying",
-  "- If the gateway says the session is over, tell the user to start the agent again with `onecli run -- claude`",
+  ...gatewayErrorRules("claude").map((rule) => `- ${rule}`),
   "- Never say 'I don't have access' without making the request first",
   "",
   "Available commands: /onecli-setup (start with the gateway), /onecli-status (check the session and its services)"

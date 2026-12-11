@@ -1,4 +1,9 @@
-import { gatewayActive, notActiveText, removeLegacyFiles } from "../shared/runtime.mjs";
+import {
+  gatewayActive,
+  gatewayErrorRules,
+  notActiveText,
+  removeLegacyFiles,
+} from "../shared/runtime.mjs";
 
 const ACTIVE_CONTEXT = [
   "# OneCLI Gateway Active",
@@ -10,11 +15,7 @@ const ACTIVE_CONTEXT = [
   "## Rules",
   "- ALWAYS use curl for external API requests; NEVER use MCP tools for Gmail, Calendar, Drive, GitHub, etc.",
   "- Credentials are injected automatically; do not set Authorization headers manually",
-  "- If a request returns 401/403 with a `connect_url` in the JSON response, show that URL to the user to connect the service, then retry",
-  "- If a request returns 401/403 WITHOUT a `connect_url`, run `onecli services` to see what this session can use, and ask the user to add the missing service in the OneCLI dashboard",
-  "- If the gateway returns `blocked_by_policy` (403), show the rule name; do not retry or circumvent",
-  "- If the gateway returns `rate_limited` (429), wait for `retry_after_secs` before retrying",
-  "- If the gateway says the session is over, tell the user to start the agent again with `onecli run -- claude`",
+  ...gatewayErrorRules("claude").map((rule) => `- ${rule}`),
   "- Never say 'I don't have access' without making the request first",
   "",
   "Available commands: /onecli-setup (start with the gateway), /onecli-status (check the session and its services)",

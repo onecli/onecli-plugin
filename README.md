@@ -17,7 +17,7 @@ All HTTPS traffic from the agent routes through the OneCLI gateway (`HTTPS_PROXY
 
 The gateway reaches the agent through an agent session. `onecli run -- claude` (or `-- codex`) starts one for that run, gives the agent and every command it runs a local forwarder as `HTTPS_PROXY` plus the gateway's CA, and ends the session when the agent exits. The forwarder adds the session's token, so the agent never holds it, and never a key of yours.
 
-The plugins hold no key and make no network call. Their `SessionStart` hook checks whether the agent runs under `onecli run` and either gives the model the gateway rules or tells you the one command to start with. It also removes the `~/.onecli/env.sh` file and the `BASH_ENV` setting that plugin 0.2.x wrote.
+The plugins hold no key and make no network call. Their `SessionStart` hook checks whether the agent runs under `onecli run` and either gives the model the gateway rules or tells you the one command to start with. It also removes the `~/.onecli/env.sh` file and the `BASH_ENV` setting that plugin 0.2.x wrote. Removing that setting rewrites `~/.claude/settings.json` once, as 2-space JSON.
 
 ## Install on Claude Code
 
@@ -44,11 +44,12 @@ Then start Codex with `onecli run -- codex`. The `onecli-setup` skill (`@onecli:
 ```
 src/                      TypeScript sources (single source of truth)
   shared/runtime.mts      gateway detection, setup text, removal of 0.2.x files
+  shared/gateway-check.mts  the check /onecli-setup and /onecli-status run
   claude/                 Claude Code hook
   codex/                  Codex hook
 plugins/
-  claude/                 self-contained Claude Code plugin (built hooks committed)
-  codex/                  self-contained Codex plugin (built hooks committed)
+  claude/                 self-contained Claude Code plugin (built hooks and scripts committed)
+  codex/                  self-contained Codex plugin (built hooks and scripts committed)
 .claude-plugin/marketplace.json    Claude Code marketplace → ./plugins/claude
 .claude-plugin/plugin.json         root compatibility shim (see below)
 hooks/hooks.json                   hooks for the root shim

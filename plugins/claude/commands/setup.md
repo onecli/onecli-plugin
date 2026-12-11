@@ -13,10 +13,7 @@ one. Never ask the user for an API key or a token.
 ### 1. Check this session
 
 ```bash
-case "$ONECLI_GATEWAY|${HTTPS_PROXY:-$https_proxy}" in
-  true\|*|*oc_agent_*) echo "GATEWAY: active" ;;
-  *) echo "GATEWAY: not active" ;;
-esac
+node "${CLAUDE_PLUGIN_ROOT}/scripts/gateway-check.mjs"
 ```
 
 If the gateway is active, run `onecli status` and tell the user which vault

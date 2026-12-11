@@ -22,4 +22,6 @@ function bundle(entry: string[], outDir: string): Options {
 export default defineConfig([
   bundle(["src/claude/session-start.mts"], "plugins/claude/hooks"),
   bundle(["src/codex/session-start.mts"], "plugins/codex/hooks"),
+  bundle(["src/shared/gateway-check.mts"], "plugins/claude/scripts"),
+  bundle(["src/shared/gateway-check.mts"], "plugins/codex/scripts"),
 ]);

@@ -36,7 +36,7 @@ Gather data from multiple sources, combine, and push to one destination.
 ## Error Handling Across Services
 
 When calling multiple APIs, handle each service's errors independently:
-- If one service returns `app_not_connected`, show the connect URL but continue with other services
+- If one service answers with a `connect_url`, show it but continue with other services
 - If a policy blocks one request, report it but don't abort the entire workflow
 - Use `set +e` in bash scripts to prevent one failure from stopping the chain
 
@@ -47,11 +47,11 @@ Each service has its own rate limits enforced by both the gateway and upstream A
 - Google APIs: varies by service (typically 100 requests/100 seconds)
 - AWS: varies by service
 
-If the gateway returns 429 (rate limited), respect the `retry_after_secs` value.
+If the gateway returns 429 (rate limited), wait the seconds in its `Retry-After` header.
 
-## Connection Disambiguation
+## Service Disambiguation
 
-When a user has multiple accounts for the same service (e.g., personal + work GitHub), the gateway returns a `multiple_connections` error with available connections. Use the `x-onecli-connection-id` header to specify which account.
+When more than one service of the session serves a request (e.g., personal + work GitHub), the gateway returns a `multiple_services` error (409) with the `services` to choose from. Retry with the `x-onecli-service-id` header naming the one to use.
 
 ## Design Recommendations
 

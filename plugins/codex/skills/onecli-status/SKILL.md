@@ -12,11 +12,11 @@ metadata:
 
 ## Check the Gateway
 
+Run the plugin's check. The plugin root is two directories above this
+skill's `SKILL.md`:
+
 ```bash
-case "$ONECLI_GATEWAY|${HTTPS_PROXY:-$https_proxy}" in
-  true\|*|*oc_agent_*) echo "GATEWAY: active" ;;
-  *) echo "GATEWAY: not active" ;;
-esac
+node "<plugin root>/scripts/gateway-check.mjs"
 ```
 
 If it is not active, use the onecli-setup skill.

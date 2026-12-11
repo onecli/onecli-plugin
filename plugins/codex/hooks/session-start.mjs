@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 
 // src/shared/runtime.mts
-import { readFileSync, unlinkSync, writeFileSync } from "fs";
-import { isIPv4 } from "net";
+import { readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "fs";
 import { homedir } from "os";
-import { join } from "path";
+import { dirname, join } from "path";
 function userHome() {
   return process.env.HOME || homedir();
 }
 function legacyEnvPath(home = userHome()) {
   return join(home, ".onecli", "env.sh");
 }
-function isLoopback(host) {
-  if (host === "localhost" || host === "[::1]") return true;
-  return isIPv4(host) && host.startsWith("127.");
+function isLoopback(hostname) {
+  if (hostname === "localhost") return true;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) return hostname.startsWith("127.");
+  return hostname === "[::1]" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(hostname);
 }
+var SERVICE_PROXY_USER = /^service-[A-Za-z0-9_-]{1,128}$/;
 function isGatewayProxy(value) {
   if (!value) return false;
   let url, user, pass;
@@ -25,7 +26,9 @@ function isGatewayProxy(value) {
   } catch {
     return false;
   }
-  if (user === "onecli" && isLoopback(url.hostname)) return true;
+  if ((user === "onecli" || SERVICE_PROXY_USER.test(user)) && isLoopback(url.hostname)) {
+    return true;
+  }
   return user.startsWith("oc_agent_") || pass.startsWith("oc_agent_");
 }
 function gatewayActive(env = process.env) {
@@ -44,22 +47,28 @@ function removeLegacyFiles(home = userHome()) {
     unlinkSync(envPath);
   } catch {
   }
-  const settingsPath = join(home, ".claude", "settings.json");
   try {
+    const settingsPath = realpathSync(join(home, ".claude", "settings.json"));
     const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
+    if (!isRecord(settings) || !isRecord(settings.env)) return;
     const env = settings.env;
-    if (!env || env.BASH_ENV !== envPath) return;
+    if (env.BASH_ENV !== envPath) return;
     delete env.BASH_ENV;
     if (Object.keys(env).length === 0) delete settings.env;
-    writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+    const tmp = join(dirname(settingsPath), `.settings.json.onecli-${process.pid}`);
+    writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n");
+    renameSync(tmp, settingsPath);
   } catch {
   }
+}
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // src/codex/session-start.mts
 var ACTIVE_TEXT = [
   "OneCLI Gateway active. Call external APIs directly (plain `curl`/`gh`); requests are routed through the gateway and credentials are injected automatically. Never add Authorization headers.",
-  "On errors: `connect_url` \u2192 show it to the user and retry after they connect; `blocked_by_policy` \u2192 report the rule, do not circumvent; `rate_limited` \u2192 wait `retry_after_secs`. Details: onecli-gateway skill."
+  "On errors: `connect_url` \u2192 show it to the user and retry after they connect; `blocked_by_policy` \u2192 report the rule, do not circumvent; `rate_limited` \u2192 wait the `Retry-After` seconds; `session_over` \u2192 tell the user to restart with `onecli run -- codex`. Details: onecli-gateway skill."
 ];
 try {
   removeLegacyFiles();

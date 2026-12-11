@@ -60,9 +60,12 @@ agents/
 
 hooks/
   session-start  Checks for the gateway on every session (built from ../../src/claude)
+
+scripts/
+  gateway-check  The same check, for /onecli-setup and /onecli-status (built from ../../src/shared)
 ```
 
-Hook scripts are built artifacts. Edit the TypeScript sources in `../../src/` and run `npm run build` from the repo root.
+Hook and check scripts are built artifacts. Edit the TypeScript sources in `../../src/` and run `npm run build` from the repo root.
 
 ## Requirements
 
