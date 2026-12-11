@@ -11,11 +11,15 @@ codex plugin marketplace add https://github.com/onecli/onecli-plugin.git
 codex plugin add onecli@onecli
 ```
 
-Restart Codex (or start a new thread), review and trust the plugin hook definitions when prompted, then run the setup skill:
+Then start Codex through the OneCLI CLI (3.x):
 
+```bash
+curl -fsSL https://onecli.sh/cli/install | sh   # once
+onecli login                                    # once
+onecli run -- codex
 ```
-@onecli:onecli-setup
-```
+
+Add `--vault <name>` when you have more than one vault. Review and trust the plugin hook definition when prompted. The `@onecli:onecli-setup` skill gives the same steps.
 
 ### Updating
 
@@ -30,34 +34,23 @@ Codex caches installed plugins by the `version` in `.codex-plugin/plugin.json`, 
 
 ## Runtime behavior
 
-Codex hooks run as child processes, so they cannot mutate the Codex session environment the way the Claude Code plugin does. This plugin therefore uses a deferred design:
+`onecli run -- codex` starts an agent session for that run, gives Codex and every command it runs a local forwarder as `HTTPS_PROXY` plus the gateway's CA, and ends the session when Codex exits. The forwarder adds the session's token, so Codex never holds it.
 
-- The `SessionStart` hook writes `~/.onecli/env.sh` as a **non-secret loader**. It records the Codex `session_id` and the plugin helper path, but contains no live proxy credential.
-- Sourcing the loader runs `bin/onecli-codex-env.mjs`, which resolves the OneCLI API key, fetches the gateway config from OneCLI Cloud, verifies the proxy is reachable, refreshes the CA bundle, and emits shell exports for the current command only.
-- A conservative `PreToolUse` hook auto-sources the loader for supported outbound Bash commands (`curl`, `wget`, `gh`, `aws`, network `git`/`npm`/`pip`/`terraform` subcommands, and interpreter invocations that reference URLs). When Codex was launched through `onecli run`, the wrapper already exported the gateway env to the whole process tree, so the hook stays out of the way. Manual sourcing remains available:
-
-```bash
-. ~/.onecli/env.sh && curl -s "https://api.github.com/user"
-```
-
-If the helper fails (no API key, OneCLI Cloud unreachable, proxy down), the command still runs without the gateway, and the reason is printed to stderr.
-
-Codex documents `SessionStart`, `PreToolUse`, `SubagentStart`/`SubagentStop`, and turn-scoped `Stop`, but no true `SessionEnd`. Cleanup is therefore not automatic: use the `onecli-cleanup` skill (or `hooks/session-end.mjs`) for explicit deactivation or uninstall. Wiring it to `Stop` would remove the gateway loader after every turn.
+The plugin holds no key and makes no network call. Its `SessionStart` hook checks whether Codex runs under `onecli run` and either gives the model the gateway rules or tells you the command to start with. It also removes the `~/.onecli/env.sh` loader that plugin 0.2.x wrote.
 
 ## Skills
 
 | Skill | Purpose |
 |-------|---------|
-| `onecli-setup` | Configure the OneCLI API key |
-| `onecli-status` | Show gateway status and connected services |
+| `onecli-setup` | Check the gateway and show how to start with it |
+| `onecli-status` | Show the agent session and its services |
 | `onecli-gateway` | Core gateway usage rules for the agent |
 | `onecli-providers` | Reference of supported services and endpoints |
 | `integration-architect` | Design multi-service API workflows |
-| `onecli-cleanup` | Explicit deactivation / uninstall cleanup |
 
 ## Development
 
-Hook scripts (`hooks/*.mjs`) and the env helper (`bin/onecli-codex-env.mjs`) are built artifacts. Edit the TypeScript sources in `../../src/` and run `npm run build` from the repo root. Tests: `npm run test` (covers manifest wiring, the loader flow against a fake gateway, and the PreToolUse rewrite rules).
+The hook (`hooks/session-start.mjs`) and the gateway check the setup and status skills run (`scripts/gateway-check.mjs`) are built artifacts. Edit the TypeScript sources in `../../src/` and run `npm run build` from the repo root. Tests: `npm run test` (covers manifest wiring, the hook's output and the removal of 0.2.x files).
 
 ## License
 

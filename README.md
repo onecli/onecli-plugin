@@ -15,11 +15,9 @@ This repo ships the OneCLI gateway plugin for two agent platforms from a single 
 
 All HTTPS traffic from the agent routes through the OneCLI gateway (`HTTPS_PROXY`), which intercepts requests and injects the right credentials (OAuth tokens, API keys, AWS SigV4 signatures). If a service isn't connected yet, the gateway returns a `connect_url` the agent shows you. Policy rules (block, rate limit, manual approval) are enforced at the gateway on every request.
 
-The two plugins share the same runtime but activate differently, matching what each platform's hooks can do.
+The gateway reaches the agent through an agent session. `onecli run -- claude` (or `-- codex`) starts one for that run, gives the agent and every command it runs a local forwarder as `HTTPS_PROXY` plus the gateway's CA, and ends the session when the agent exits. The forwarder adds the session's token, so the agent never holds it, and never a key of yours.
 
-On Claude Code, the `SessionStart` hook fetches the gateway config once, writes live exports to `~/.onecli/env.sh`, and wires `BASH_ENV` so every Bash command picks them up. A `SessionEnd` hook cleans up.
-
-On Codex, hooks run as child processes and cannot mutate the session environment, and there is no `SessionEnd` event. The `SessionStart` hook therefore writes `~/.onecli/env.sh` as a **credential-free loader**; a conservative `PreToolUse` hook auto-sources it for outbound Bash commands (such as `curl`, `gh`, `git push`, `npm install`), fetching fresh gateway exports per command via `bin/onecli-codex-env.mjs`. Cleanup is an explicit skill (`onecli-cleanup`), deliberately not wired to the turn-scoped `Stop` event.
+The plugins hold no key and make no network call. Their `SessionStart` hook checks whether the agent runs under `onecli run` and either gives the model the gateway rules or tells you the one command to start with. It also removes the `~/.onecli/env.sh` file and the `BASH_ENV` setting that plugin 0.2.x wrote. Removing that setting rewrites `~/.claude/settings.json` once, as 2-space JSON.
 
 ## Install on Claude Code
 
@@ -30,7 +28,7 @@ From the Claude Code Directory: **Customize → Directory → Plugins**, search 
 /plugin install onecli@onecli
 ```
 
-Then run `/onecli-setup` once and start a new session. See [`plugins/claude/README.md`](plugins/claude/README.md).
+Then quit and start Claude Code with `onecli run -- claude`. `/onecli-setup` walks you through it. See [`plugins/claude/README.md`](plugins/claude/README.md).
 
 ## Install on Codex
 
@@ -39,35 +37,36 @@ codex plugin marketplace add https://github.com/onecli/onecli-plugin.git
 codex plugin add onecli@onecli
 ```
 
-Start a new thread, then invoke the `onecli-setup` skill (`@onecli:onecli-setup`). See [`plugins/codex/README.md`](plugins/codex/README.md).
+Then start Codex with `onecli run -- codex`. The `onecli-setup` skill (`@onecli:onecli-setup`) walks you through it. See [`plugins/codex/README.md`](plugins/codex/README.md).
 
 ## Repo layout
 
 ```
 src/                      TypeScript sources (single source of truth)
-  shared/runtime.mts      gateway config, key resolution, CA bundle, quoting, probing
-  claude/                 Claude Code hooks
-  codex/                  Codex hooks + env helper
+  shared/runtime.mts      gateway detection, setup text, removal of 0.2.x files
+  shared/gateway-check.mts  the check /onecli-setup and /onecli-status run
+  claude/                 Claude Code hook
+  codex/                  Codex hook
 plugins/
-  claude/                 self-contained Claude Code plugin (built hooks committed)
-  codex/                  self-contained Codex plugin (built hooks committed)
+  claude/                 self-contained Claude Code plugin (built hooks and scripts committed)
+  codex/                  self-contained Codex plugin (built hooks and scripts committed)
 .claude-plugin/marketplace.json    Claude Code marketplace → ./plugins/claude
 .claude-plugin/plugin.json         root compatibility shim (see below)
 hooks/hooks.json                   hooks for the root shim
 .agents/plugins/marketplace.json   Codex marketplace → ./plugins/codex
-tests/test_workflows.py   end-to-end tests for both plugins (fake gateway + API)
+tests/test_workflows.py   tests for both plugins (hooks, manifests, docs)
 ```
 
 **Root compatibility shim**: the Anthropic community marketplace (`claude-community`) entry for `onecli` uses a `url` source pinned to a commit of this repo, treating the **repo root** as the plugin. The root `.claude-plugin/plugin.json` therefore remains a valid manifest that points `commands`, `agents`, `skills`, and `hooks` into `./plugins/claude/`, so root installs keep working and Anthropic's CI can continue auto-bumping the SHA pin safely. The shim's `version` must always match `plugins/claude/.claude-plugin/plugin.json` (enforced by tests). It can be removed once the community entry migrates to a `git-subdir` source pointing at `plugins/claude`.
 
-Both platforms copy only the plugin directory into their install cache, so each `plugins/*` directory must stay self-contained: `src/shared` is bundled into every built hook by tsup. **Edit `src/`, never `plugins/*/hooks` or `plugins/*/bin` directly**, then rebuild.
+Both platforms copy only the plugin directory into their install cache, so each `plugins/*` directory must stay self-contained: `src/shared` is bundled into every built hook by tsup. **Edit `src/`, never `plugins/*/hooks` directly**, then rebuild.
 
 ## Development
 
 ```bash
 npm install
 npm run typecheck   # tsc over src/
-npm run build       # tsup: src/ → plugins/claude/hooks, plugins/codex/{hooks,bin}
+npm run build       # tsup: src/ → plugins/*/hooks and plugins/*/scripts
 npm run test        # python3 tests/test_workflows.py
 ```
 
@@ -75,7 +74,8 @@ Built hook files are committed (plugins install straight from git). After changi
 
 ## Requirements
 
-- A [OneCLI](https://onecli.sh) account
+- A [OneCLI](https://onecli.sh) account, or a self-hosted OneCLI server with agent sessions
+- The `onecli` CLI 3.x
 - At least one connected service in the OneCLI dashboard
 
 ## License

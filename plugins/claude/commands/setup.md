@@ -1,51 +1,45 @@
 ---
-description: First-time setup for OneCLI gateway plugin. Configures API key and verifies gateway connectivity.
+description: Start Claude Code with the OneCLI gateway. Checks the session and gives the one command to run.
 ---
 
 # OneCLI Setup
 
-Configure the OneCLI gateway plugin. Only needs to be done once.
+The gateway reaches Claude Code through an agent session started by the
+OneCLI CLI: `onecli run -- claude`. The plugin holds no key and never asks for
+one. Never ask the user for an API key or a token.
 
 ## Steps
 
-### 1. Check Existing Configuration
+### 1. Check this session
 
 ```bash
-cat ~/.onecli/credentials/api-key 2>/dev/null || echo "NOT_FOUND"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/gateway-check.mjs"
 ```
 
-If a key exists, verify it works:
+If the gateway is active, run `onecli status` and tell the user which vault
+the session uses and when it ends. Stop here.
+
+### 2. Check the CLI
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $(cat ~/.onecli/credentials/api-key)" https://app.onecli.sh/api/container-config
+command -v onecli >/dev/null && onecli version || echo "NO_CLI"
 ```
 
-If the response is `200`, tell the user OneCLI is already configured and working. Stop here.
+If the CLI is missing, tell the user to install it:
 
-### 2. Get API Key
+```bash
+curl -fsSL https://onecli.sh/cli/install | sh
+```
 
-If no key exists, tell the user:
+### 3. Tell the user how to start
 
-> To set up OneCLI, you need an API key from your dashboard.
+Tell the user, word for word:
+
+> 1. Sign in once: `onecli login`
+> 2. Quit this session and start Claude Code with: `onecli run -- claude`
+>    (add `--vault <name>` to pick a vault when you have more than one)
 >
-> 1. Open **https://app.onecli.sh/projects**
-> 2. Select your project (or create one)
-> 3. Copy your **API Key** from the Overview page (starts with `oc_`)
-> 4. Paste it here
+> `onecli run` starts an agent session for that run and ends it when Claude
+> Code exits. Claude Code never holds the session's token or any of your keys.
 
-Wait for the user to provide the key.
-
-### 3. Store and Verify
-
-Store the key, set the production api-host, and verify it works:
-
-```bash
-mkdir -p ~/.onecli/credentials && echo -n "USER_PROVIDED_KEY" > ~/.onecli/credentials/api-key && chmod 600 ~/.onecli/credentials/api-key && echo '{"api-host":"https://app.onecli.sh"}' > ~/.onecli/config.json && curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer USER_PROVIDED_KEY" https://app.onecli.sh/api/container-config
-```
-
-If the response is `200`, tell the user:
-
-> OneCLI is configured! **Start a new session** to activate the gateway.
-> The plugin will automatically configure the proxy on every future session.
-
-If the response is `401`, the key is invalid. Ask the user to double-check it.
+A self-hosted OneCLI server without agent sessions needs an update first.

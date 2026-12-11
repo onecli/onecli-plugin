@@ -1,247 +1,132 @@
-import { execSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createConnection } from "node:net";
+import {
+  chmodSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-
-export const DEFAULT_API_HOST = "https://app.onecli.sh";
-export const KEYCHAIN_SERVICE = "onecli-api-key";
-
-export const SYSTEM_CA_PATHS = [
-  "/etc/ssl/cert.pem",
-  "/etc/ssl/certs/ca-certificates.crt",
-  "/etc/pki/tls/certs/ca-bundle.crt",
-  "/etc/ssl/ca-bundle.pem",
-];
-
-export const CA_ENV_KEYS = [
-  "NODE_EXTRA_CA_CERTS",
-  "SSL_CERT_FILE",
-  "REQUESTS_CA_BUNDLE",
-  "AWS_CA_BUNDLE",
-  "CURL_CA_BUNDLE",
-  "GIT_SSL_CAINFO",
-  "DENO_CERT",
-];
-
-export interface OnecliPaths {
-  home: string;
-  onecliDir: string;
-  envPath: string;
-  caBundlePath: string;
-  credentialsPath: string;
-  configPath: string;
-  pluginAuthPath: string;
-}
 
 export function userHome(): string {
   return process.env.HOME || homedir();
 }
 
-export function onecliPaths(home: string = userHome()): OnecliPaths {
-  const onecliDir = join(home, ".onecli");
-  return {
-    home,
-    onecliDir,
-    envPath: join(onecliDir, "env.sh"),
-    caBundlePath: join(onecliDir, "ca-bundle.pem"),
-    credentialsPath: join(onecliDir, "credentials", "api-key"),
-    configPath: join(onecliDir, "config.json"),
-    pluginAuthPath: join(home, ".config", "onecli-plugin", "auth.json"),
-  };
+// The file plugin 0.2.x wrote at session start. 0.3.0 writes nothing.
+export function legacyEnvPath(home: string = userHome()): string {
+  return join(home, ".onecli", "env.sh");
 }
 
-export function safeReadFile(path: string): string | null {
-  try {
-    return readFileSync(path, "utf-8").trim();
-  } catch {
-    return null;
-  }
+// localhost, or any loopback IP: 127.0.0.0/8, ::1 in any spelling, and 127.x
+// written as an IPv4-mapped IPv6 address. `hostname` comes from the URL
+// parser, which writes IPv4 as four decimal parts and IPv6 in brackets in its
+// shortest form (::1, and ::ffff:7fxx:xxxx for a mapped 127.x).
+function isLoopback(hostname: string): boolean {
+  if (hostname === "localhost") return true;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) return hostname.startsWith("127.");
+  return hostname === "[::1]" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(hostname);
 }
 
-export function safeReadJson<T>(path: string): T | null {
-  const content = safeReadFile(path);
-  if (!content) return null;
-  try {
-    return JSON.parse(content) as T;
-  } catch {
-    return null;
-  }
-}
+// The forwarder user inside `onecli exec --service-id <id>`: "service-<id>".
+const SERVICE_PROXY_USER = /^service-[A-Za-z0-9_-]{1,128}$/;
 
-export function shellQuote(value: unknown): string {
-  return `'${String(value).replace(/'/g, `'\\''`)}'`;
-}
-
-export function ensurePrivateDir(path: string): void {
-  mkdirSync(path, { recursive: true, mode: 0o700 });
-  try {
-    chmodSync(path, 0o700);
-  } catch {
-    // Best effort; the file writes below still enforce file mode.
-  }
-}
-
-export function writeFilePrivate(path: string, content: string): void {
-  ensurePrivateDir(dirname(path));
-  writeFileSync(path, content, { mode: 0o600 });
-  chmodSync(path, 0o600);
-}
-
-export function isOnecliProxy(value: string | undefined): boolean {
+// The CLI's rule for a proxy that leads to the OneCLI gateway: one that
+// carries an agent session token (`onecli attach`), or a loopback forwarder
+// of `onecli run` or `onecli exec`, whose user is `onecli` or a service proxy
+// user. Anything else is not the gateway.
+function isGatewayProxy(value: string | undefined): boolean {
   if (!value) return false;
-  return value.includes("onecli") || value.includes(":10255") || value.includes("aoc_");
+  let url: URL, user: string, pass: string;
+  try {
+    url = new URL(value);
+    user = decodeURIComponent(url.username);
+    pass = decodeURIComponent(url.password);
+  } catch {
+    return false;
+  }
+  if ((user === "onecli" || SERVICE_PROXY_USER.test(user)) && isLoopback(url.hostname)) {
+    return true;
+  }
+  return user.startsWith("oc_agent_") || pass.startsWith("oc_agent_");
 }
 
-export function resolveApiKey(paths: OnecliPaths = onecliPaths()): string | null {
-  if (process.env.ONECLI_API_KEY) return process.env.ONECLI_API_KEY;
+// True when the agent runs under `onecli run` (which sets ONECLI_GATEWAY and a
+// local forwarder as its proxy) or with a gateway proxy set by `onecli attach`
+// (which sets both casings). The hooks, and the check the setup and status
+// docs run, both use this one rule.
+export function gatewayActive(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    env.ONECLI_GATEWAY === "true" ||
+    isGatewayProxy(env.HTTPS_PROXY) ||
+    isGatewayProxy(env.https_proxy)
+  );
+}
 
-  const fileKey = safeReadFile(paths.credentialsPath);
-  if (fileKey) return fileKey;
+export function notActiveText(agent: "claude" | "codex"): string[] {
+  return [
+    `This session is not using the OneCLI gateway. Quit and start it with: onecli run -- ${agent}`,
+    "No CLI yet: curl -fsSL https://onecli.sh/cli/install | sh, then onecli login.",
+    "A self-hosted OneCLI server without agent sessions needs an update first.",
+  ];
+}
 
-  if (process.platform === "darwin") {
+// What to do with each gateway error, for the model. Both hooks give it.
+export function gatewayErrorRules(agent: "claude" | "codex"): string[] {
+  return [
+    "401/403 with a `connect_url`: show the URL to the user, and retry after they connect.",
+    "`no_service` or `permission_not_set`: run `onecli services` to see what this session can use, and ask the user to add or allow the service in the OneCLI dashboard.",
+    "`multiple_services` (409): pick the service from the `services` list and retry with the `x-onecli-service-id` header. Ask the user when you cannot tell.",
+    "`blocked_by_policy` or `blocked_by_default_policy` (403): show the rule name when given, else the message. Do not retry or circumvent it.",
+    "`manual_approval_denied` (403): a person said no. Tell the user, do not retry.",
+    "`rate_limited` or `throttled` (429): wait the seconds in the `Retry-After` header, then retry.",
+    "`session_paused` (401): the session works again once its starter can use the vault. Tell the user, do not restart.",
+    `\`session_over\` (401): the agent session ended. Tell the user to start the agent again with \`onecli run -- ${agent}\`.`,
+  ];
+}
+
+// Removes what plugin 0.2.x left behind: ~/.onecli/env.sh, and the BASH_ENV
+// entry in ~/.claude/settings.json that pointed at it. Only our own path is
+// touched. A stale BASH_ENV would source dead proxy settings into every shell
+// command. The Codex hook runs this too: 0.2.x of either plugin wrote the same
+// env.sh, and the Claude Code entry is dead whichever plugin removes the file.
+export function removeLegacyFiles(home: string = userHome()): void {
+  const envPath = legacyEnvPath(home);
+  try {
+    unlinkSync(envPath);
+  } catch {
+    // Already gone.
+  }
+
+  try {
+    // Write through a symlinked settings.json, never over the link.
+    const settingsPath = realpathSync(join(home, ".claude", "settings.json"));
+    const settings: unknown = JSON.parse(readFileSync(settingsPath, "utf-8"));
+    if (!isRecord(settings) || !isRecord(settings.env)) return;
+    const env = settings.env;
+    if (env.BASH_ENV !== envPath) return;
+    delete env.BASH_ENV;
+    if (Object.keys(env).length === 0) delete settings.env;
+    // Claude Code reads this file as it starts, so replace it in one step.
+    // The rewrite is 2-space JSON, once, on this migration only.
+    // The new file keeps the old one's mode (often 0600), whatever the umask.
+    const mode = statSync(settingsPath).mode & 0o777;
+    const tmp = join(dirname(settingsPath), `.settings.json.onecli-${process.pid}`);
     try {
-      const result = execSync(
-        `security find-generic-password -s "${KEYCHAIN_SERVICE}" -w 2>/dev/null`,
-        { encoding: "utf-8", timeout: 3000 }
-      ).trim();
-      if (result) return result;
-    } catch {
-      // Keychain lookup is best effort.
+      writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n", { mode });
+      chmodSync(tmp, mode);
+      renameSync(tmp, settingsPath);
+    } finally {
+      // Gone after a rename. Left only when a step failed.
+      rmSync(tmp, { force: true });
     }
-  }
-
-  const pluginAuth = safeReadJson<{ apiKey?: string }>(paths.pluginAuthPath);
-  if (pluginAuth?.apiKey) return pluginAuth.apiKey;
-  return null;
-}
-
-export function resolveApiHost(paths: OnecliPaths = onecliPaths()): string {
-  if (process.env.ONECLI_API_HOST) return process.env.ONECLI_API_HOST;
-  const config = safeReadJson<{ "api-host"?: string }>(paths.configPath);
-  if (config?.["api-host"]) return config["api-host"];
-  return DEFAULT_API_HOST;
-}
-
-export interface ContainerConfig {
-  env: Record<string, string>;
-  caCertificate?: string;
-  caCertificateContainerPath?: string;
-}
-
-export type ConfigResult =
-  | { ok: true; config: ContainerConfig }
-  | { ok: false; reason: "unauthorized" }
-  | { ok: false; reason: "http"; status: number }
-  | { ok: false; reason: "network"; message: string };
-
-export async function fetchContainerConfig(
-  apiHost: string,
-  apiKey: string,
-  opts: { headers?: Record<string, string> } = {}
-): Promise<ConfigResult> {
-  try {
-    const response = await fetch(`${apiHost}/api/container-config`, {
-      headers: { Authorization: `Bearer ${apiKey}`, ...opts.headers },
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (response.status === 401) return { ok: false, reason: "unauthorized" };
-    if (!response.ok) return { ok: false, reason: "http", status: response.status };
-    return { ok: true, config: (await response.json()) as ContainerConfig };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "unknown error";
-    return { ok: false, reason: "network", message };
-  }
-}
-
-export function parseProxyUrl(proxyUrl: string): { host: string; port: number } | null {
-  try {
-    const url = new URL(proxyUrl);
-    const port = url.port
-      ? parseInt(url.port, 10)
-      : url.protocol === "https:"
-        ? 443
-        : 80;
-    return { host: url.hostname, port };
   } catch {
-    return null;
+    // No settings file, or not JSON: nothing of ours to remove.
   }
 }
 
-export function probeProxy(host: string, port: number, timeoutMs = 3000): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = createConnection({ host, port, timeout: timeoutMs }, () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.on("error", () => {
-      socket.destroy();
-      resolve(false);
-    });
-    socket.on("timeout", () => {
-      socket.destroy();
-      resolve(false);
-    });
-  });
-}
-
-export function writeCABundle(gatewayCert: string, paths: OnecliPaths = onecliPaths()): void {
-  let systemCAs = "";
-  for (const caPath of SYSTEM_CA_PATHS) {
-    const content = safeReadFile(caPath);
-    if (content) {
-      systemCAs = content;
-      break;
-    }
-  }
-
-  const bundle = systemCAs ? `${systemCAs}\n${gatewayCert}` : gatewayCert;
-  const existing = safeReadFile(paths.caBundlePath);
-  if (existing !== bundle) {
-    writeFilePrivate(paths.caBundlePath, bundle);
-  } else {
-    chmodSync(paths.caBundlePath, 0o600);
-  }
-}
-
-export function buildEnvLines(
-  config: ContainerConfig,
-  opts: { caBundlePath: string }
-): string[] {
-  const env = config && typeof config.env === "object" && config.env !== null ? config.env : {};
-  const lines: string[] = [];
-
-  for (const [key, value] of Object.entries(env)) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
-    if (CA_ENV_KEYS.includes(key)) continue;
-    lines.push(`export ${key}=${shellQuote(value)}`);
-  }
-
-  if (config?.caCertificate) {
-    for (const key of CA_ENV_KEYS) {
-      lines.push(`export ${key}=${shellQuote(opts.caBundlePath)}`);
-    }
-  }
-
-  lines.push("export GIT_TERMINAL_PROMPT=0");
-  lines.push("export GIT_HTTP_PROXY_AUTHMETHOD=basic");
-  lines.push("export NODE_USE_ENV_PROXY=1");
-  return lines;
-}
-
-export async function readHookInput(): Promise<Record<string, unknown>> {
-  if (process.stdin.isTTY) return {};
-  let raw = "";
-  for await (const chunk of process.stdin) {
-    raw += chunk;
-  }
-  const trimmed = raw.trim();
-  if (!trimmed) return {};
-  try {
-    return JSON.parse(trimmed) as Record<string, unknown>;
-  } catch {
-    process.stderr.write("onecli: ignored invalid hook stdin.\n");
-    return {};
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

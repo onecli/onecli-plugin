@@ -18,13 +18,8 @@ external APIs through the OneCLI transparent proxy.
 All API requests go through OneCLI via `HTTPS_PROXY`. The gateway injects the
 right credentials for each service automatically.
 
-For supported outbound Bash commands, the plugin's `PreToolUse` hook will
-conservatively auto-source the OneCLI loader. For multi-step shell scripts or
-commands the hook skips, activate the loader explicitly:
-
-```bash
-. ~/.onecli/env.sh
-```
+Codex started with `onecli run -- codex` passes the gateway to every command
+it runs, scripts included. Nothing needs to be sourced.
 
 ## Workflow Patterns
 
@@ -34,8 +29,6 @@ One API's output feeds the next. Example: fetch GitHub issues, then create Jira
 tickets.
 
 ```bash
-. ~/.onecli/env.sh
-
 ISSUES=$(curl -s "https://api.github.com/repos/OWNER/REPO/issues?state=open&labels=bug")
 
 echo "$ISSUES" | jq -c '.[]' | while read -r issue; do
@@ -59,7 +52,7 @@ Gather data from multiple sources, combine it, then push to one destination.
 
 Handle each service independently:
 
-- If one service returns `app_not_connected`, show the connect URL and continue
+- If one service answers with a `connect_url`, show it and continue
   with other services when possible.
 - If a gateway policy blocks one request, report it and do not retry that leg.
 - Use `set +e` in shell workflows when one failed leg should not stop the full
@@ -68,16 +61,16 @@ Handle each service independently:
 ## Rate Limits
 
 Each service has upstream limits, and OneCLI may add policy limits. If the
-gateway returns `429`, respect `retry_after_secs`.
+gateway returns `429`, wait the seconds in its `Retry-After` header.
 
-## Multiple Connections
+## Multiple Services
 
-If the user has multiple accounts connected for a service, the gateway returns a
-`multiple_connections` error with available connection IDs. Ask which account to
-use, then retry with:
+If more than one service of the session serves a request (for example two
+GitHub accounts), the gateway returns `multiple_services` with the `services`
+to choose from. Ask which one to use when you cannot tell, then retry with:
 
 ```bash
--H "x-onecli-connection-id: CONNECTION_ID"
+-H "x-onecli-service-id: SERVICE_ID"
 ```
 
 ## Recommendations

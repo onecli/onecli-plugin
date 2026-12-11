@@ -52,7 +52,7 @@ secret values, with file permissions `0600`.
 
 ## When a Request Fails
 
-If you get a 401, 403, or a gateway error (e.g., `app_not_connected`):
+If you get a 401 or 403 with a `connect_url`, or a `no_service` error:
 
 **Step 1: Show the user a connect link.** Use the `connect_url` from the
 error response:
@@ -67,22 +67,29 @@ OneCLI dashboard and connect the service there.
 retry once they have connected. When they confirm, retry the original
 request. If the retry still fails, ask if they need help with the setup.
 
-## Multiple Connections
+## Multiple Services
 
-If the gateway returns a `multiple_connections` error (409), it means the user
-has multiple accounts connected for the same service. The response includes a
-`connections` array with `id` and `label` for each. Ask the user which account
-to use, then retry the request with the `x-onecli-connection-id` header set
-to the chosen connection ID.
+If the gateway returns a `multiple_services` error (409), more than one
+service of this agent session serves the request (for example two GitHub
+accounts). The response includes a `services` array. Ask the user which one
+to use when you cannot tell, then retry the request with the
+`x-onecli-service-id` header set to the chosen service ID.
 
 ## Policy Errors
 
-If the gateway returns a `blocked_by_policy` error (403 with JSON body),
-a policy rule is blocking the request. Show the user the rule name and
-reason. Do not retry or circumvent the block.
+If the gateway returns a `blocked_by_policy` or `blocked_by_default_policy`
+error (403 with JSON body), a policy is blocking the request. Show the user
+the rule name when given, else the message. Do not retry or circumvent the
+block.
 
-If the gateway returns a `rate_limited` error (429), wait for `retry_after_secs`
-before retrying.
+If the gateway returns a `rate_limited` or `throttled` error (429), wait the
+seconds in the `Retry-After` header before retrying.
+
+If the gateway returns `session_paused` (401), the session works again once
+its starter can use the vault. Tell the user, do not restart.
+
+If the gateway returns `session_over` (401), the agent session ended. Tell the
+user to start Claude Code again with `onecli run -- claude`.
 
 If the gateway returns a `manual_approval_denied` error (403), the request
 was denied by a human reviewer. Inform the user and do not retry.
