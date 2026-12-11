@@ -5,7 +5,7 @@ import { gatewayActive, notActiveText, removeLegacyFiles } from "../shared/runti
 // live in the onecli-gateway skill.
 const ACTIVE_TEXT = [
   "OneCLI Gateway active. Call external APIs directly (plain `curl`/`gh`); requests are routed through the gateway and credentials are injected automatically. Never add Authorization headers.",
-  "On errors: `connect_url` → show it to the user and retry after they connect; `blocked_by_policy` → report the rule, do not circumvent; `rate_limited` or `throttled` → wait the `Retry-After` seconds; `session_paused` → tell the user, do not restart; `session_over` → tell the user to restart with `onecli run -- codex`. Details: onecli-gateway skill.",
+  "On errors: `connect_url` → show it to the user and retry after they connect; `blocked_by_policy` or `blocked_by_default_policy` → show the rule name when given, else the message, do not circumvent; `rate_limited` or `throttled` → wait the `Retry-After` seconds; `session_paused` → tell the user, do not restart; `session_over` → tell the user to restart with `onecli run -- codex`. Details: onecli-gateway skill.",
 ];
 
 try {

@@ -83,7 +83,7 @@ function isRecord(value) {
 // src/codex/session-start.mts
 var ACTIVE_TEXT = [
   "OneCLI Gateway active. Call external APIs directly (plain `curl`/`gh`); requests are routed through the gateway and credentials are injected automatically. Never add Authorization headers.",
-  "On errors: `connect_url` \u2192 show it to the user and retry after they connect; `blocked_by_policy` \u2192 report the rule, do not circumvent; `rate_limited` or `throttled` \u2192 wait the `Retry-After` seconds; `session_paused` \u2192 tell the user, do not restart; `session_over` \u2192 tell the user to restart with `onecli run -- codex`. Details: onecli-gateway skill."
+  "On errors: `connect_url` \u2192 show it to the user and retry after they connect; `blocked_by_policy` or `blocked_by_default_policy` \u2192 show the rule name when given, else the message, do not circumvent; `rate_limited` or `throttled` \u2192 wait the `Retry-After` seconds; `session_paused` \u2192 tell the user, do not restart; `session_over` \u2192 tell the user to restart with `onecli run -- codex`. Details: onecli-gateway skill."
 ];
 try {
   removeLegacyFiles();

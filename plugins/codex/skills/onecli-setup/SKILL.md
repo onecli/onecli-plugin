@@ -23,7 +23,8 @@ node "<plugin root>/scripts/gateway-check.mjs"
 ```
 
 If you cannot find the script: the gateway is active when `ONECLI_GATEWAY` is
-`true`, or when `HTTPS_PROXY` is a proxy the OneCLI CLI set.
+`true`, or when `HTTPS_PROXY` (either casing) carries `oc_agent_`, or its user
+is `onecli` (or `service-<id>`) on a loopback host.
 
 If the gateway is active, run `onecli status` and tell the user which vault
 the session uses and when it ends. Stop here.

@@ -326,7 +326,11 @@ def assert_workflow_docs() -> None:
     for path in ("plugins/codex/skills/onecli-setup/SKILL.md", "plugins/codex/skills/onecli-status/SKILL.md"):
         assert_contains(
             path,
-            ["If you cannot find the script: the gateway is active when `ONECLI_GATEWAY` is `true`"],
+            [
+                "If you cannot find the script: the gateway is active when `ONECLI_GATEWAY` is `true`",
+                "`HTTPS_PROXY` (either casing) carries `oc_agent_`",
+                "its user is `onecli` (or `service-<id>`) on a loopback host",
+            ],
             normalize=True,
         )
     for path in ("plugins/claude/commands/status.md", "plugins/codex/skills/onecli-status/SKILL.md"):
@@ -596,7 +600,7 @@ def assert_codex_session_start(node: str) -> None:
     with Home() as home:
         out = run_hook(node, CODEX, home, RUN_ENV)
         check(out.startswith("OneCLI Gateway active."), f"codex active text: {out!r}")
-        for word in ("throttled", "session_paused", "do not restart", "session_over"):
+        for word in ("throttled", "session_paused", "do not restart", "session_over", "blocked_by_default_policy", "else the message"):
             check(word in out, f"codex active text must name {word!r}")
         check(home.files() == [], f"codex hook wrote files: {home.files()}")
 
