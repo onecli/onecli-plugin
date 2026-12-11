@@ -18,13 +18,8 @@ external APIs through the OneCLI transparent proxy.
 All API requests go through OneCLI via `HTTPS_PROXY`. The gateway injects the
 right credentials for each service automatically.
 
-For supported outbound Bash commands, the plugin's `PreToolUse` hook will
-conservatively auto-source the OneCLI loader. For multi-step shell scripts or
-commands the hook skips, activate the loader explicitly:
-
-```bash
-. ~/.onecli/env.sh
-```
+Codex started with `onecli run -- codex` passes the gateway to every command
+it runs, scripts included. Nothing needs to be sourced.
 
 ## Workflow Patterns
 
@@ -34,8 +29,6 @@ One API's output feeds the next. Example: fetch GitHub issues, then create Jira
 tickets.
 
 ```bash
-. ~/.onecli/env.sh
-
 ISSUES=$(curl -s "https://api.github.com/repos/OWNER/REPO/issues?state=open&labels=bug")
 
 echo "$ISSUES" | jq -c '.[]' | while read -r issue; do

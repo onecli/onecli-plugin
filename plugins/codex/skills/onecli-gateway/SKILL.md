@@ -15,23 +15,13 @@ do not see or handle credential values directly.
 
 ## Gateway Activation
 
-The plugin writes `~/.onecli/env.sh` as a non-secret loader. Sourcing it fetches
-fresh gateway exports for the current shell command; the file itself does not
-store live proxy credentials.
+The gateway is active when Codex was started with `onecli run -- codex`. That
+sets `ONECLI_GATEWAY=true` and points `HTTPS_PROXY` at a local forwarder for
+Codex and every command it runs. The forwarder adds the session's token, so
+no command here ever holds it.
 
-For supported outbound Bash commands, the Codex `PreToolUse` hook will
-conservatively auto-source the loader. If a command is not auto-sourced and
-`HTTPS_PROXY` is not already set to a OneCLI proxy, prefix it with:
-
-```bash
-. ~/.onecli/env.sh &&
-```
-
-Example:
-
-```bash
-. ~/.onecli/env.sh && curl -s "https://api.github.com/user"
-```
+If `ONECLI_GATEWAY` is not `true`, the gateway is not active in this thread.
+Use the onecli-setup skill to tell the user how to start it.
 
 ## Making Requests
 
@@ -39,10 +29,10 @@ Call the real API URL. The gateway intercepts the request and injects
 credentials automatically.
 
 ```bash
-. ~/.onecli/env.sh && curl -s "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5"
-. ~/.onecli/env.sh && curl -s "https://api.github.com/user/repos?per_page=10"
-. ~/.onecli/env.sh && curl -s "https://api.stripe.com/v1/charges?limit=5"
-. ~/.onecli/env.sh && curl -s "https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=10"
+curl -s "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5"
+curl -s "https://api.github.com/user/repos?per_page=10"
+curl -s "https://api.stripe.com/v1/charges?limit=5"
+curl -s "https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=10"
 ```
 
 Do not set `Authorization` headers manually.

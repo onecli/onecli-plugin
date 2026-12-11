@@ -4,7 +4,7 @@ Connect Claude Code to external APIs without managing credentials. The OneCLI ga
 
 ## What it does
 
-Once installed, every Claude Code session automatically routes all HTTPS traffic through the OneCLI gateway. When you ask Claude to "check my GitHub PRs", "read my emails", or "list Jira tickets", it makes direct HTTP calls and the gateway handles authentication transparently.
+Start Claude Code with `onecli run -- claude` and every request it makes goes through the OneCLI gateway. When you ask Claude to "check my GitHub PRs", "read my emails", or "list Jira tickets", it makes direct HTTP calls and the gateway handles authentication transparently.
 
 All HTTP clients (`curl`, `gh`, `gcloud`, `aws`, language libraries) honor the proxy automatically. Policy rules (block, rate limit, manual approval) are enforced at the gateway level.
 
@@ -19,31 +19,30 @@ All HTTP clients (`curl`, `gh`, `gcloud`, `aws`, language libraries) honor the p
 
 ### First-time setup
 
-After installation, run `/onecli-setup` in Claude Code:
+Start the agent through the OneCLI CLI (3.x):
 
-1. Open **https://app.onecli.sh/projects**
-2. Select your project (or create one)
-3. Copy your **API Key** from the Overview page (starts with `oc_`)
-4. Paste it when prompted
+```bash
+curl -fsSL https://onecli.sh/cli/install | sh   # once
+onecli login                                    # once
+onecli run -- claude                            # or: onecli run -- codex
+```
 
-Start a new session. The gateway activates automatically.
-
-If you already use the `onecli` CLI, the plugin automatically reuses your existing credentials from `~/.onecli/credentials/api-key`.
+Add `--vault <name>` to `onecli run` when you have more than one vault. Run `/onecli-setup` in Claude Code for the same steps.
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `/onecli-setup` | Configure API key and verify gateway connectivity |
-| `/onecli-status` | Show gateway status and connected services |
+| `/onecli-setup` | Check the gateway and show how to start with it |
+| `/onecli-status` | Show the agent session and its services |
 
 ## How it works
 
-1. At session start, a plugin hook reads your API key, calls OneCLI Cloud, verifies the proxy is reachable, and injects `HTTPS_PROXY` and CA certificates into the session (`~/.onecli/env.sh`, sourced via `BASH_ENV`)
+1. `onecli run` starts an agent session for this run and gives Claude Code a local forwarder as `HTTPS_PROXY`, plus the gateway's CA. The forwarder adds the session's token, so Claude Code never holds it. At session start, the plugin's hook checks for this and gives Claude the gateway rules, or tells you the command when it is missing
 2. All HTTPS traffic then routes through the gateway, which intercepts requests and injects the right credentials (OAuth tokens, API keys, AWS SigV4 signatures)
 3. If a service isn't connected yet, the gateway returns a `connect_url` that Claude shows you. Click it, authorize, and Claude retries automatically
 4. The gateway enforces your policy rules (block, rate limit, manual approval) on every request, including CLI tools like `gh`
-5. At session end, a cleanup hook removes `~/.onecli/env.sh` and the `BASH_ENV` setting
+5. When Claude Code exits, `onecli run` ends the agent session
 
 ## What's included
 
@@ -53,22 +52,22 @@ skills/
   providers/     Reference of all 40+ supported services
 
 commands/
-  setup.md       /onecli-setup, first-time API key configuration
-  status.md      /onecli-status, gateway and connection health
+  setup.md       /onecli-setup, how to start with the gateway
+  status.md      /onecli-status, the agent session and its services
 
 agents/
   integration-architect.md    Helps design multi-service API workflows
 
 hooks/
-  session-start  Auto-configures proxy on every session (built from ../../src/claude)
-  session-end    Cleans up on session end (built from ../../src/claude)
+  session-start  Checks for the gateway on every session (built from ../../src/claude)
 ```
 
 Hook scripts are built artifacts. Edit the TypeScript sources in `../../src/` and run `npm run build` from the repo root.
 
 ## Requirements
 
-- A [OneCLI](https://onecli.sh) account
+- A [OneCLI](https://onecli.sh) account, or a self-hosted OneCLI server with agent sessions
+- The `onecli` CLI 3.x
 - At least one connected service in the OneCLI dashboard
 
 ## License
