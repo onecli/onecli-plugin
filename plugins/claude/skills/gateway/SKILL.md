@@ -78,8 +78,9 @@ to use when you cannot tell, then retry the request with the
 ## Policy Errors
 
 If the gateway returns a `blocked_by_policy` or `blocked_by_default_policy`
-error (403 with JSON body), a policy rule is blocking the request. Show the
-user the rule name and reason. Do not retry or circumvent the block.
+error (403 with JSON body), a policy is blocking the request. Show the user
+the rule name when given, else the message. Do not retry or circumvent the
+block.
 
 If the gateway returns a `rate_limited` or `throttled` error (429), wait the
 seconds in the `Retry-After` header before retrying.

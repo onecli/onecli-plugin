@@ -19,6 +19,9 @@ skill's `SKILL.md`:
 node "<plugin root>/scripts/gateway-check.mjs"
 ```
 
+If you cannot find the script: the gateway is active when `ONECLI_GATEWAY` is
+`true`, or when `HTTPS_PROXY` is a proxy the OneCLI CLI set.
+
 If it is not active, use the onecli-setup skill.
 
 ## Show the Session and Its Services

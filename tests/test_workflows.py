@@ -295,6 +295,7 @@ def assert_workflow_docs() -> None:
         "/onecli-connect",
         "Paste it",
         # Never words of the 3.x gateway.
+        "rule name and reason",
         "retry_after_secs",
         "multiple_connections",
         "x-onecli-connection-id",
@@ -320,6 +321,12 @@ def assert_workflow_docs() -> None:
                 "A self-hosted OneCLI server without agent sessions needs an update first.",
                 "Never ask the user for an API key or a token.",
             ],
+            normalize=True,
+        )
+    for path in ("plugins/codex/skills/onecli-setup/SKILL.md", "plugins/codex/skills/onecli-status/SKILL.md"):
+        assert_contains(
+            path,
+            ["If you cannot find the script: the gateway is active when `ONECLI_GATEWAY` is `true`"],
             normalize=True,
         )
     for path in ("plugins/claude/commands/status.md", "plugins/codex/skills/onecli-status/SKILL.md"):
@@ -369,6 +376,7 @@ def assert_doc_gateway_check(node: str) -> None:
             "x-onecli-service-id",
             "blocked_by_policy",
             "blocked_by_default_policy",
+            "show the rule name when given, else the message",
             "rate_limited",
             "Retry-After",
             "session_paused",
@@ -573,11 +581,23 @@ def assert_legacy_settings_edge_cases(node: str) -> None:
                 f"{plugin.name}: temp file left behind",
             )
 
+        # The rewrite keeps the file's mode: a private settings.json stays private.
+        for mode in (0o600, 0o640):
+            with Home() as home:
+                _, settings = write_legacy(home, str(home.path / ".onecli" / "env.sh"))
+                settings.chmod(mode)
+                run_hook(node, plugin, home)
+                check("BASH_ENV" not in settings.read_text(), f"{plugin.name}: BASH_ENV must go")
+                got = settings.stat().st_mode & 0o777
+                check(got == mode, f"{plugin.name}: settings mode {oct(mode)} became {oct(got)}")
+
 
 def assert_codex_session_start(node: str) -> None:
     with Home() as home:
         out = run_hook(node, CODEX, home, RUN_ENV)
         check(out.startswith("OneCLI Gateway active."), f"codex active text: {out!r}")
+        for word in ("throttled", "session_paused", "do not restart", "session_over"):
+            check(word in out, f"codex active text must name {word!r}")
         check(home.files() == [], f"codex hook wrote files: {home.files()}")
 
     with Home() as home:

@@ -94,8 +94,9 @@ If a request returns 401, 403, or a gateway error:
 - `multiple_services` (409): pick the service from the `services` list and
   retry with the `x-onecli-service-id` header. Ask the user when you cannot
   tell.
-- `blocked_by_policy` or `blocked_by_default_policy` (403): show the rule. Do
-  not retry or circumvent it.
+- `blocked_by_policy` or `blocked_by_default_policy` (403):
+  show the rule name when given, else the message. Do not retry or circumvent
+  it.
 - `manual_approval_denied` (403): a person said no. Tell the user, do not
   retry.
 - `rate_limited` or `throttled` (429): wait the seconds in the `Retry-After`

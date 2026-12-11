@@ -1,4 +1,13 @@
-import { readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -70,7 +79,7 @@ export function gatewayErrorRules(agent: "claude" | "codex"): string[] {
     "401/403 with a `connect_url`: show the URL to the user, and retry after they connect.",
     "`no_service` or `permission_not_set`: run `onecli services` to see what this session can use, and ask the user to add or allow the service in the OneCLI dashboard.",
     "`multiple_services` (409): pick the service from the `services` list and retry with the `x-onecli-service-id` header. Ask the user when you cannot tell.",
-    "`blocked_by_policy` or `blocked_by_default_policy` (403): show the rule. Do not retry or circumvent it.",
+    "`blocked_by_policy` or `blocked_by_default_policy` (403): show the rule name when given, else the message. Do not retry or circumvent it.",
     "`manual_approval_denied` (403): a person said no. Tell the user, do not retry.",
     "`rate_limited` or `throttled` (429): wait the seconds in the `Retry-After` header, then retry.",
     "`session_paused` (401): the session works again once its starter can use the vault. Tell the user, do not restart.",
@@ -102,9 +111,17 @@ export function removeLegacyFiles(home: string = userHome()): void {
     if (Object.keys(env).length === 0) delete settings.env;
     // Claude Code reads this file as it starts, so replace it in one step.
     // The rewrite is 2-space JSON, once, on this migration only.
+    // The new file keeps the old one's mode (often 0600), whatever the umask.
+    const mode = statSync(settingsPath).mode & 0o777;
     const tmp = join(dirname(settingsPath), `.settings.json.onecli-${process.pid}`);
-    writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n");
-    renameSync(tmp, settingsPath);
+    try {
+      writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n", { mode });
+      chmodSync(tmp, mode);
+      renameSync(tmp, settingsPath);
+    } finally {
+      // Gone after a rename. Left only when a step failed.
+      rmSync(tmp, { force: true });
+    }
   } catch {
     // No settings file, or not JSON: nothing of ours to remove.
   }

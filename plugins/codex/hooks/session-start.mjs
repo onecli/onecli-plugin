@@ -1,7 +1,16 @@
 #!/usr/bin/env node
 
 // src/shared/runtime.mts
-import { readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "fs";
+import {
+  chmodSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync
+} from "fs";
 import { homedir } from "os";
 import { dirname, join } from "path";
 function userHome() {
@@ -55,9 +64,15 @@ function removeLegacyFiles(home = userHome()) {
     if (env.BASH_ENV !== envPath) return;
     delete env.BASH_ENV;
     if (Object.keys(env).length === 0) delete settings.env;
+    const mode = statSync(settingsPath).mode & 511;
     const tmp = join(dirname(settingsPath), `.settings.json.onecli-${process.pid}`);
-    writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n");
-    renameSync(tmp, settingsPath);
+    try {
+      writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n", { mode });
+      chmodSync(tmp, mode);
+      renameSync(tmp, settingsPath);
+    } finally {
+      rmSync(tmp, { force: true });
+    }
   } catch {
   }
 }
@@ -68,7 +83,7 @@ function isRecord(value) {
 // src/codex/session-start.mts
 var ACTIVE_TEXT = [
   "OneCLI Gateway active. Call external APIs directly (plain `curl`/`gh`); requests are routed through the gateway and credentials are injected automatically. Never add Authorization headers.",
-  "On errors: `connect_url` \u2192 show it to the user and retry after they connect; `blocked_by_policy` \u2192 report the rule, do not circumvent; `rate_limited` \u2192 wait the `Retry-After` seconds; `session_over` \u2192 tell the user to restart with `onecli run -- codex`. Details: onecli-gateway skill."
+  "On errors: `connect_url` \u2192 show it to the user and retry after they connect; `blocked_by_policy` \u2192 report the rule, do not circumvent; `rate_limited` or `throttled` \u2192 wait the `Retry-After` seconds; `session_paused` \u2192 tell the user, do not restart; `session_over` \u2192 tell the user to restart with `onecli run -- codex`. Details: onecli-gateway skill."
 ];
 try {
   removeLegacyFiles();
