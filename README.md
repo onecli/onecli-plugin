@@ -66,7 +66,7 @@ Both platforms copy only the plugin directory into their install cache, so each 
 ```bash
 npm install
 npm run typecheck   # tsc over src/
-npm run build       # tsup: src/ → plugins/claude/hooks, plugins/codex/hooks
+npm run build       # tsup: src/ → plugins/*/hooks and plugins/*/scripts
 npm run test        # python3 tests/test_workflows.py
 ```
 
