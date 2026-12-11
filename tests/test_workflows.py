@@ -5,6 +5,7 @@ Runs the built hook scripts with a fake home directory and asserts on their
 output, on the files they touch, on manifests, skills, and docs.
 """
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -293,7 +294,37 @@ def assert_workflow_docs() -> None:
             normalize=True,
         )
     for path in ("plugins/claude/commands/status.md", "plugins/codex/skills/onecli-status/SKILL.md"):
-        assert_contains(path, ['"$ONECLI_GATEWAY" = "true"', "onecli status", "onecli services"])
+        assert_contains(path, ["onecli status", "onecli services"])
+
+
+def gateway_check(path: str) -> str:
+    match = re.search(r'```bash\n(case "\$ONECLI_GATEWAY.*?esac)\n```', read(path), re.S)
+    check(match is not None, f"{path} has no gateway check")
+    return match.group(1)
+
+
+def assert_doc_gateway_check() -> None:
+    cases = [
+        ({"ONECLI_GATEWAY": "true"}, True),
+        ({"HTTPS_PROXY": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"}, True),
+        ({"https_proxy": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"}, True),
+        ({"HTTPS_PROXY": "http://dana-mbp:10255"}, False),
+        ({}, False),
+    ]
+    for path in (
+        "plugins/claude/commands/setup.md",
+        "plugins/claude/commands/status.md",
+        "plugins/codex/skills/onecli-setup/SKILL.md",
+        "plugins/codex/skills/onecli-status/SKILL.md",
+    ):
+        script = gateway_check(path)
+        for extra, active in cases:
+            with Home() as home:
+                out = run_checked(script, env=home.env(extra), cwd=REPO, shell=True).stdout
+            check(
+                out.startswith("GATEWAY: active") == active,
+                f"{path}: wrong answer {out.strip()!r} for {extra}",
+            )
     assert_contains(
         "plugins/codex/skills/onecli-gateway/SKILL.md",
         [
@@ -386,15 +417,30 @@ def assert_claude_active_under_onecli_run(node: str) -> None:
         check("systemMessage" not in payload, "ONECLI_GATEWAY=true must count as active")
 
 
-def assert_claude_active_with_attached_proxy(node: str) -> None:
-    # A gateway proxy set by `onecli attach` on a self-hosted server.
-    with Home() as home:
-        payload = run_claude(node, home, {"HTTPS_PROXY": "http://dana-mbp:10255"})
-        check("systemMessage" not in payload, "an attached gateway proxy must count as active")
-        check(
-            "OneCLI Gateway Active" in payload["hookSpecificOutput"]["additionalContext"],
-            "active context missing for an attached gateway proxy",
-        )
+# Built from parts so a secret scanner does not flag a made-up token.
+FAKE_AGENT_TOKEN = "oc_" + "agent_" + "FAKE"
+
+
+def assert_claude_detects_gateway_proxy(node: str) -> None:
+    active = [
+        # `onecli attach` with a self-hosted gateway on its own host and port.
+        {"HTTPS_PROXY": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"},
+        # attach sets both casings; the lowercase one alone is enough.
+        {"https_proxy": f"http://x:{FAKE_AGENT_TOKEN}@gw.example.test:8443"},
+        {"HTTPS_PROXY": "http://onecli:pw@[::1]:41234"},
+    ]
+    not_active = [
+        # A plain proxy on the old gateway port, with no token.
+        {"HTTPS_PROXY": "http://dana-mbp:10255"},
+        # The forwarder user, but not on this machine.
+        {"HTTPS_PROXY": "http://onecli:pw@proxy.example.com:41234"},
+        {"HTTPS_PROXY": "not a url"},
+    ]
+    for extra in active + not_active:
+        with Home() as home:
+            payload = run_claude(node, home, extra)
+            is_active = "systemMessage" not in payload
+            check(is_active == (extra in active), f"wrong detection for {extra}")
 
 
 def write_old_key(home: Home) -> Path:
@@ -494,9 +540,10 @@ def main() -> int:
     command = assert_manifests_and_hooks()
     assert_skill_inventory()
     assert_workflow_docs()
+    assert_doc_gateway_check()
     assert_node_syntax(node)
     assert_claude_active_under_onecli_run(node)
-    assert_claude_active_with_attached_proxy(node)
+    assert_claude_detects_gateway_proxy(node)
     assert_claude_not_active_names_the_command(node)
     assert_legacy_files_removed(node)
     assert_codex_session_start(node)
@@ -513,8 +560,9 @@ def main() -> int:
                     "integration_workflow_guidance",
                     "provider_matrix",
                     "node_syntax",
+                    "doc_gateway_check",
                     "claude_active_under_onecli_run",
-                    "claude_active_with_attached_proxy",
+                    "claude_detects_gateway_proxy",
                     "claude_not_active_names_the_command",
                     "legacy_files_removed",
                     "codex_session_start",

@@ -16,7 +16,10 @@ ask the user for an API key or a token.
 ## Check This Thread
 
 ```bash
-if [ "$ONECLI_GATEWAY" = "true" ]; then echo "GATEWAY: active"; else echo "GATEWAY: not active"; fi
+case "$ONECLI_GATEWAY|${HTTPS_PROXY:-$https_proxy}" in
+  true\|*|*oc_agent_*) echo "GATEWAY: active" ;;
+  *) echo "GATEWAY: not active" ;;
+esac
 ```
 
 If the gateway is active, run `onecli status` and tell the user which vault

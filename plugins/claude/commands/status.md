@@ -9,7 +9,10 @@ description: Show the OneCLI agent session and the services it can use.
 ### 1. Check the gateway
 
 ```bash
-if [ "$ONECLI_GATEWAY" = "true" ]; then echo "GATEWAY: active"; else echo "GATEWAY: not active (run /onecli-setup)"; fi
+case "$ONECLI_GATEWAY|${HTTPS_PROXY:-$https_proxy}" in
+  true\|*|*oc_agent_*) echo "GATEWAY: active" ;;
+  *) echo "GATEWAY: not active (run /onecli-setup)" ;;
+esac
 ```
 
 If it is not active, stop and tell the user to run `/onecli-setup`.

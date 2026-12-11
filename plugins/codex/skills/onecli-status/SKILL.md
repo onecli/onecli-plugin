@@ -13,7 +13,10 @@ metadata:
 ## Check the Gateway
 
 ```bash
-if [ "$ONECLI_GATEWAY" = "true" ]; then echo "GATEWAY: active"; else echo "GATEWAY: not active"; fi
+case "$ONECLI_GATEWAY|${HTTPS_PROXY:-$https_proxy}" in
+  true\|*|*oc_agent_*) echo "GATEWAY: active" ;;
+  *) echo "GATEWAY: not active" ;;
+esac
 ```
 
 If it is not active, use the onecli-setup skill.

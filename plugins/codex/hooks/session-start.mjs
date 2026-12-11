@@ -2,6 +2,7 @@
 
 // src/shared/runtime.mts
 import { readFileSync, unlinkSync, writeFileSync } from "fs";
+import { isIPv4 } from "net";
 import { homedir } from "os";
 import { join } from "path";
 function userHome() {
@@ -10,12 +11,25 @@ function userHome() {
 function legacyEnvPath(home = userHome()) {
   return join(home, ".onecli", "env.sh");
 }
-function isOnecliProxy(value) {
+function isLoopback(host) {
+  if (host === "localhost" || host === "[::1]") return true;
+  return isIPv4(host) && host.startsWith("127.");
+}
+function isGatewayProxy(value) {
   if (!value) return false;
-  return value.includes("onecli") || value.includes(":10255") || value.includes("aoc_");
+  let url, user, pass;
+  try {
+    url = new URL(value);
+    user = decodeURIComponent(url.username);
+    pass = decodeURIComponent(url.password);
+  } catch {
+    return false;
+  }
+  if (user === "onecli" && isLoopback(url.hostname)) return true;
+  return user.startsWith("oc_agent_") || pass.startsWith("oc_agent_");
 }
 function gatewayActive(env = process.env) {
-  return env.ONECLI_GATEWAY === "true" || isOnecliProxy(env.HTTPS_PROXY);
+  return env.ONECLI_GATEWAY === "true" || isGatewayProxy(env.HTTPS_PROXY) || isGatewayProxy(env.https_proxy);
 }
 function notActiveText(agent) {
   return [
