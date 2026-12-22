@@ -1,0 +1,38 @@
+{
+  "name": "onecli",
+  "version": "0.3.0",
+  "description": "Let Claude Code call GitHub, Gmail, Jira, AWS and other APIs without holding a key. The OneCLI gateway checks your vault's permissions and adds the credential to each call.",
+  "author": {
+    "name": "OneCLI",
+    "url": "https://github.com/onecli"
+  },
+  "repository": "https://github.com/onecli/onecli-plugin",
+  "homepage": "https://onecli.sh",
+  "license": "Apache-2.0",
+  "keywords": [
+    "onecli",
+    "gateway",
+    "proxy",
+    "credentials",
+    "api",
+    "github",
+    "google",
+    "aws",
+    "datadog",
+    "jira",
+    "confluence",
+    "vertex-ai",
+    "teams",
+    "outlook",
+    "oauth",
+    "authentication",
+    "agent"
+  ],
+  "commands": [
+    "./commands/setup.md",
+    "./commands/status.md"
+  ],
+  "agents": [
+    "./agents/integration-architect.md"
+  ]
+}
