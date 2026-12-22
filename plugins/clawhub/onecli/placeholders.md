@@ -77,7 +77,8 @@ supports, configure it with **no authentication**. The gateway injects
 credentials automatically via `HTTPS_PROXY`. If your tool supports
 Streamable HTTP MCP servers, point it at the server's URL directly. If it
 only supports stdio MCP servers, bridge the URL through a local stdio
-process instead (for example `npx -y mcp-remote <url>`). A config entry
+process instead. A bridge is third-party code: use one your person already has,
+or ask them which one to install. A config entry
 with a bare `url` would be silently ignored there, which looks like the
 server "not existing" rather than an error. Do NOT use the server's native
 OAuth flow or ask for API keys. Use `"onecli-managed"` as the
