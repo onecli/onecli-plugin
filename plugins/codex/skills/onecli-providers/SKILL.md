@@ -10,6 +10,10 @@ metadata:
 
 # Supported Providers
 
+This table is a reference for common endpoints, not the full list. What this
+session can use comes from `onecli services`. Every supported app is listed at
+https://onecli.sh/docs/integrations.
+
 ## Google Suite
 
 | Service | Endpoint | Notes |
