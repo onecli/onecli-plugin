@@ -196,7 +196,7 @@ def assert_manifests_and_hooks() -> str:
     check((REPO / shim["skills"]).is_dir(), "root shim skills path missing")
     check(shim["hooks"] == "./hooks/hooks.json", "root shim hooks path drifted")
 
-    check(claude_manifest["version"] == "0.3.0", "plugin version must be 0.3.0")
+    check(claude_manifest["version"] == "0.3.1", "plugin version must be 0.3.1")
 
     shim_hooks = load_json(REPO / "hooks" / "hooks.json")
     check(set(shim_hooks["hooks"]) == {"SessionStart"}, "root shim must only wire SessionStart")
@@ -624,6 +624,43 @@ def assert_codex_plugin_root_hook_command(node: str, command: str) -> None:
         )
         check("onecli run -- codex" in result.stdout, "hooks.json command must run the hook")
 
+def assert_codex_directory_package() -> None:
+    """The ZIP for OpenAI's plugin directory: no hooks, desktop-only, and the
+    skills with the gateway check they run."""
+    import zipfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "onecli.zip"
+        subprocess.run(
+            [sys.executable, str(REPO / "scripts" / "package_codex_directory.py"), str(out)],
+            check=True,
+            capture_output=True,
+        )
+        with zipfile.ZipFile(out) as archive:
+            names = archive.namelist()
+            manifest = json.loads(archive.read("onecli/.codex-plugin/plugin.json"))
+            texts = {n: archive.read(n).decode() for n in names if n.endswith(".md")}
+    check(all(n.startswith("onecli/") for n in names), "package must have one top-level directory")
+    check(not [n for n in names if "/hooks/" in n], "directory package must hold no hooks")
+    check("hooks" not in manifest, "directory manifest must not declare hooks")
+    check(manifest["requires_local_executor"] is True, "directory package must be desktop-only")
+    source = load_json(CODEX / ".codex-plugin" / "plugin.json")
+    check("requires_local_executor" not in source, "the flag belongs to the package only")
+    interface = manifest["interface"]
+    check(len(interface["shortDescription"]) <= 30, "shortDescription is over 30 characters")
+    check(len(interface["displayName"]) <= 30, "displayName is over 30 characters")
+    for field in ("composerIcon", "logo"):
+        check("onecli/" + interface[field][2:] in names, f"{field} file missing from the package")
+    for field in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
+        check(interface[field].startswith("https://onecli.sh/"), f"{field} must be on onecli.sh")
+    check("onecli/scripts/gateway-check.mjs" in names, "package must hold the gateway check")
+    for skill in ("onecli-setup", "onecli-status", "onecli-gateway", "onecli-providers", "integration-architect"):
+        check(f"onecli/skills/{skill}/SKILL.md" in names, f"package misses skill {skill}")
+    for name, text in texts.items():
+        for word in ("session hook", "session start message", "onecli attach"):
+            check(word not in text, f"{name} leans on the hook or a gone command: {word!r}")
+
+
 def main() -> int:
     node = node_bin()
     command = assert_manifests_and_hooks()
@@ -639,6 +676,7 @@ def main() -> int:
     assert_legacy_settings_edge_cases(node)
     assert_codex_session_start(node)
     assert_codex_plugin_root_hook_command(node, command)
+    assert_codex_directory_package()
     print(
         json.dumps(
             {
@@ -660,6 +698,7 @@ def main() -> int:
                     "legacy_settings_edge_cases",
                     "codex_session_start",
                     "codex_plugin_root_hook_command",
+                    "codex_directory_package",
                 ],
             },
             indent=2,

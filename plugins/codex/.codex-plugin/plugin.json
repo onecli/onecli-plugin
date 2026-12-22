@@ -1,10 +1,10 @@
 {
   "name": "onecli",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Connect Codex to external APIs through the OneCLI gateway without local service credential management.",
   "author": {
     "name": "OneCLI",
-    "url": "https://github.com/onecli"
+    "url": "https://onecli.sh"
   },
   "homepage": "https://onecli.sh",
   "repository": "https://github.com/onecli/onecli-plugin",
@@ -25,8 +25,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "OneCLI Gateway",
-    "shortDescription": "Use OneCLI credentials from Codex API calls.",
-    "longDescription": "Adds Codex skills and a session-start check for the OneCLI HTTPS gateway, which Codex uses when started with `onecli run -- codex`. OneCLI injects stored credentials at the proxy boundary so Codex does not need service-specific API keys in the local environment.",
+    "shortDescription": "Call APIs without holding keys",
+    "longDescription": "Adds Codex skills for the OneCLI HTTPS gateway, which Codex uses when started with `onecli run -- codex`. OneCLI adds stored credentials at the proxy boundary, so Codex does not need service-specific API keys in the local environment. Needs the OneCLI CLI on the same computer.",
     "developerName": "OneCLI",
     "category": "Developer Tools",
     "capabilities": [
@@ -38,6 +38,11 @@
       "Check my OneCLI gateway status.",
       "Plan a multi-service API workflow through OneCLI."
     ],
-    "brandColor": "#111827"
+    "brandColor": "#111827",
+    "supportURL": "https://onecli.sh/contact",
+    "privacyPolicyURL": "https://onecli.sh/privacy",
+    "termsOfServiceURL": "https://onecli.sh/terms",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png"
   }
 }

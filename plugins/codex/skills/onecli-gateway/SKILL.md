@@ -2,8 +2,9 @@
 name: onecli-gateway
 description: >-
   OneCLI Gateway for Codex: transparent HTTPS proxy instructions for outbound
-  calls with OneCLI-managed credentials. Use when prompted by the OneCLI
-  session hook or when the user explicitly asks to use OneCLI Gateway.
+  calls with OneCLI-managed credentials. Use before calling an outside API
+  when Codex runs under `onecli run`, when a call fails for a missing key or
+  sign-in, or when the user asks to use OneCLI Gateway.
 metadata:
   priority: 8
 ---
@@ -20,10 +21,8 @@ sets `ONECLI_GATEWAY=true` and points `HTTPS_PROXY` at a local forwarder for
 Codex and every command it runs. The forwarder adds the session's token, so
 no command here ever holds it.
 
-A proxy set by `onecli attach` counts too. The session start message says
-which it is. When unsure, run the check in the onecli-status skill. When the
-gateway is not active, use the onecli-setup skill to tell the user how to
-start it.
+When unsure, run the check in the onecli-status skill. When the gateway is
+not active, use the onecli-setup skill to tell the user how to start it.
 
 ## Making Requests
 

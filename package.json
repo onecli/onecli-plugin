@@ -1,10 +1,10 @@
 {
   "name": "onecli",
-  "version": "0.1.0",
+  "version": "0.3.1",
   "description": "Connect AI agents to external APIs with zero credential management. OneCLI gateway injects stored credentials into outbound requests automatically.",
   "author": {
     "name": "OneCLI",
-    "url": "https://github.com/onecli"
+    "url": "https://onecli.sh"
   },
   "repository": "https://github.com/onecli/onecli-plugin",
   "license": "Apache-2.0",
@@ -12,7 +12,8 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "python3 tests/test_workflows.py && node --test tests/openclaw.test.mjs"
+    "test": "python3 tests/test_workflows.py && node --test tests/openclaw.test.mjs",
+    "package:codex-directory": "python3 scripts/package_codex_directory.py"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
