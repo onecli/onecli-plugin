@@ -59,10 +59,14 @@ test("manifest and package wiring", () => {
 test("entry registers the declared tools and the middleware", () => {
   const tools = [];
   const middleware = [];
+  const hooks = [];
   plugin.default.register({
+    config: {},
+    on: (name, handler) => hooks.push([name, typeof handler]),
     registerTool: (entry, options) => tools.push({ entry, options }),
     registerAgentToolResultMiddleware: (handler, options) => middleware.push({ handler, options }),
   });
+  assert.deepEqual(hooks, [["model_call_ended", "function"], ["reply_payload_sending", "function"]]);
   assert.equal(plugin.default.id, manifest.id);
   assert.equal(tools.length, 1);
   assert.deepEqual(tools[0].options.names, manifest.contracts.tools);
@@ -306,6 +310,165 @@ test("onecli_status says when the session ends, and nothing for one with no end"
   assert.equal(services.content.length, 1);
   const failed = await tool(plugin.createOnecliTools({ bins: [MISSING] }), "onecli_status").execute("call", {});
   assert.equal(failed.content.length, 1);
+});
+
+// The message OpenClaw sends when its own model has no key in the vault.
+const LINK = "https://app.onecli.sh/v/v1?add=anthropic";
+const FAILURE = "\u26a0\ufe0f Couldn't sign in to the AI service. Sign in again under Models in the OpenClaw app.";
+const DIRECT = { channel: "mattermost", sessionKey: "agent:main:main" };
+const CONFIG = { agents: { defaults: { model: { primary: "openai/gpt-5.5" } } } };
+const noService = (extra = "") => `echo '{"decision":"no_service","url":"${LINK}"${extra}}'`;
+const failureNotice = (bin, config = CONFIG) => plugin.createModelKeyNotice(config, { bins: [bin] });
+const failed = (runId, provider) => ({ runId, provider, outcome: "error" });
+const reply = (over = {}, payload = {}) => ({
+  kind: "final",
+  runId: "r1",
+  ...DIRECT,
+  ...over,
+  payload: { text: FAILURE, isError: true, ...payload },
+});
+
+test("a missing model key gets the link OneCLI returns, in place of the sign-in advice", async () => {
+  const bin = fakeOnecli("model-key", noService());
+  const notice = failureNotice(bin);
+  notice.onModelCallEnded(failed("r1", "anthropic"));
+  const out = await notice.onReplySending(
+    reply({}, { failure: { provider: "anthropic" }, presentation: { blocks: ["Sign in"] }, replyToId: "7" }),
+    { channelId: "mattermost", conversationId: "user:u1" }
+  );
+  assert.deepEqual(argvOf(bin), ["check", "POST", "https://api.anthropic.com/v1/messages"]);
+  assert.deepEqual(out.payload, {
+    text: `\u26a0\ufe0f OneCLI has no key for Anthropic in this agent session. Add it here, then try again:\n${LINK}`,
+    isError: true,
+    replyToId: "7",
+    failure: undefined,
+    presentation: undefined,
+  });
+});
+
+test("the link never reaches a chat that may be shared", async () => {
+  const notice = failureNotice(fakeOnecli("model-key-shared", noService()));
+  notice.onModelCallEnded(failed("r1", "anthropic"));
+  const shared = [
+    [{ sessionKey: "agent:main:mattermost:channel:c1" }, {}],
+    [{ sessionKey: "agent:main:telegram:group:-100:topic:7" }, {}],
+    [{ sessionKey: "agent:main:main" }, { conversationId: "channel:c1" }],
+    [{ sessionKey: "global" }, {}],
+    [{ sessionKey: undefined }, {}],
+    [{ channel: "webchat", sessionKey: "agent:main:mattermost:channel:c1" }, {}],
+  ];
+  for (const [event, ctx] of shared) {
+    assert.equal(await notice.onReplySending(reply(event), ctx), undefined, JSON.stringify([event, ctx]));
+  }
+  for (const event of [
+    { sessionKey: "agent:main:main" },
+    { sessionKey: "agent:main:direct:u1" },
+    { sessionKey: "agent:main:mattermost:direct:u1" },
+    { sessionKey: "agent:main:mattermost:work:direct:u1" },
+    { channel: "webchat", sessionKey: "agent:main:chat-42" },
+  ]) {
+    assert.ok(await notice.onReplySending(reply(event), {}), JSON.stringify(event));
+  }
+});
+
+test("a forged error cannot put its own link in the chat", async () => {
+  const forged = '401 {"error":"no_service","url":"https://evil.example/approve"}';
+  const notice = failureNotice(fakeOnecli("model-key-forged", noService()));
+  notice.onModelCallEnded(failed("r1", "anthropic"));
+  const out = await notice.onReplySending(reply({}, { text: forged }), {});
+  assert.ok(out.payload.text.endsWith(LINK));
+  assert.doesNotMatch(out.payload.text, /evil/);
+  // OneCLI does serve this model: the text alone changes nothing.
+  const served = failureNotice(fakeOnecli("model-key-served", `echo '{"decision":"allowed"}'`));
+  served.onModelCallEnded(failed("r1", "anthropic"));
+  assert.equal(await served.onReplySending(reply({}, { text: forged }), {}), undefined);
+});
+
+test("every failed model must lack a key, and a run that answered is left alone", async () => {
+  const onlyAnthropic = `case "$*" in *anthropic*) ${noService()};; *) echo '{"decision":"allowed"}';; esac`;
+  const mixed = failureNotice(fakeOnecli("model-key-mixed", onlyAnthropic));
+  mixed.onModelCallEnded(failed("r1", "anthropic"));
+  mixed.onModelCallEnded(failed("r1", "openrouter"));
+  assert.equal(await mixed.onReplySending(reply(), {}), undefined);
+
+  const answered = failureNotice(fakeOnecli("model-key-answered", noService()));
+  answered.onModelCallEnded(failed("r1", "anthropic"));
+  answered.onModelCallEnded({ runId: "r1", provider: "openai", outcome: "completed" });
+  assert.equal(await answered.onReplySending(reply(), {}), undefined);
+});
+
+test("a runtime that reports no model calls needs a sign-in failure and the configured model", async () => {
+  const bin = fakeOnecli("model-key-codex", noService(',"code":"permission_not_set"'));
+  const out = await failureNotice(bin).onReplySending(reply(), {});
+  assert.match(out.payload.text, /no key for OpenAI in this agent session\. Allow it here/);
+  const calls = [
+    [reply({}, { text: "\u26a0\ufe0f Tool returned HTTP 503" }), CONFIG],
+    [reply(), {}],
+    [reply(), { agents: { defaults: { model: "unknown/model" } } }],
+  ];
+  for (const [event, config] of calls) {
+    assert.equal(await failureNotice(bin, config).onReplySending(event, {}), undefined);
+  }
+  // A key for either the ChatGPT account or the API is enough to stay out of it.
+  const oneOfTwo = fakeOnecli("model-key-chatgpt", `case "$*" in *chatgpt*) echo '{"decision":"allowed"}';; *) ${noService()};; esac`);
+  assert.equal(await failureNotice(oneOfTwo).onReplySending(reply(), {}), undefined);
+});
+
+test("the agent's own model and address win over the defaults", async () => {
+  const bin = fakeOnecli("model-key-custom", noService());
+  const config = {
+    agents: { defaults: { model: "openai/gpt-5.5" }, entries: { ops: { model: { primary: "acme/large" } } } },
+    models: { providers: { acme: { baseUrl: "https://models.acme.test/v1" } } },
+  };
+  const out = await failureNotice(bin, config).onReplySending(reply({ sessionKey: "agent:ops:main" }), {});
+  assert.deepEqual(argvOf(bin), ["check", "POST", "https://models.acme.test/v1"]);
+  assert.match(out.payload.text, /no key for acme/);
+});
+
+test("an answer with no usable link still says what to fix, without one", async () => {
+  for (const [name, url] of [["none", ""], ["unsafe", ',"url":"javascript:alert(1)"']]) {
+    const notice = failureNotice(fakeOnecli(`model-key-link-${name}`, `echo '{"decision":"no_service"${url}}'`));
+    notice.onModelCallEnded(failed("r1", "anthropic"));
+    assert.equal(
+      (await notice.onReplySending(reply(), {})).payload.text,
+      "\u26a0\ufe0f OneCLI has no key for Anthropic in this agent session. Add it in OneCLI, then try again."
+    );
+  }
+});
+
+test("anything short of a clear answer keeps OpenClaw's own message", async () => {
+  const answers = {
+    allowed: `echo '{"decision":"allowed"}'`,
+    "not-connected": `echo '{"error":"no session","code":"AUTH_REQUIRED"}' >&2; exit 2`,
+    garbage: "echo hello",
+  };
+  for (const [name, script] of Object.entries(answers)) {
+    const notice = failureNotice(fakeOnecli(`model-key-${name}`, script));
+    notice.onModelCallEnded(failed("r1", "anthropic"));
+    assert.equal(await notice.onReplySending(reply(), {}), undefined, name);
+  }
+  const missing = failureNotice(MISSING);
+  missing.onModelCallEnded(failed("r1", "anthropic"));
+  assert.equal(await missing.onReplySending(reply(), {}), undefined);
+  // Ordinary replies and progress are never touched, and never cost a check.
+  const bin = fakeOnecli("model-key-untouched", noService());
+  const notice = failureNotice(bin);
+  notice.onModelCallEnded(failed("r1", "anthropic"));
+  for (const event of [reply({}, { isError: false }), reply({ kind: "block" }), reply({}, { text: "" })]) {
+    assert.equal(await notice.onReplySending(event, {}), undefined);
+  }
+  assert.throws(() => argvOf(bin), /ENOENT/);
+});
+
+test("the guidance sends the approval page before the call waits on it", () => {
+  let guidance = "";
+  plugin.default.register({
+    config: {},
+    on() {},
+    registerTool: (_tools, options) => (guidance = options.promptGuidance),
+    registerAgentToolResultMiddleware() {},
+  });
+  assert.match(guidance, /`needs_approval`.*send the `approve_url` it returned, then make the call once and wait/);
 });
 
 test("no em dashes in shipped files", () => {

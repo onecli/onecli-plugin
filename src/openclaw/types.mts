@@ -21,3 +21,32 @@ export type OnecliTool = {
 export type AnyToolResult = {
   content?: unknown;
 };
+
+/** The parts of OpenClaw's outgoing reply this plugin reads or drops. Other fields pass through. */
+export type ReplyPayload = {
+  text?: string;
+  isError?: boolean;
+  failure?: unknown;
+  presentation?: unknown;
+};
+
+export type ReplySending<T extends ReplyPayload = ReplyPayload> = {
+  payload: T;
+  kind: string;
+  channel?: string;
+  sessionKey?: string;
+  runId?: string;
+};
+
+export type MessageContext = {
+  channelId?: string;
+  conversationId?: string;
+  sessionKey?: string;
+  runId?: string;
+};
+
+export type ModelCallEnded = {
+  runId: string;
+  provider: string;
+  outcome: "completed" | "error";
+};

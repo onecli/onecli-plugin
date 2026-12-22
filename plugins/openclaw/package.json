@@ -1,6 +1,6 @@
 {
   "name": "@onecli/openclaw-plugin",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Use Gmail, GitHub, Slack, Stripe and 100+ apps from OpenClaw without giving the agent your API keys.",
   "license": "Apache-2.0",
   "author": {
