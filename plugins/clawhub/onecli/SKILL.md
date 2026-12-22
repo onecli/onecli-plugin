@@ -1,6 +1,12 @@
 ---
 name: onecli
-description: Call APIs through OneCLI without holding keys. Use when an agent must reach GitHub, Gmail, Stripe, an LLM or any API on its person's behalf, check what it may do, ask its person for access, or handle a call held for approval.
+description: >-
+  Use Gmail, Google Calendar, GitHub, Slack, Notion, Jira, Stripe and 100+ other
+  apps from your agent, without giving it your API keys. OneCLI is an open-source
+  gateway that adds the key to each call, checks what the agent may do, and can
+  wait for your approval. Self-hosted or cloud. Use when a task needs an app or
+  API, when a call is refused or held for approval, or when the user asks about
+  OneCLI.
 metadata:
   author: onecli
   source: https://api.onecli.sh/v2/skill
