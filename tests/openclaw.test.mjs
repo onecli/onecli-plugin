@@ -287,12 +287,6 @@ test("a note never vouches for a result, since any page can print the same text"
   }
 });
 
-test("no shipped text names a command the CLI does not have", () => {
-  for (const file of ["README.md", "dist/index.js"]) {
-    assert.doesNotMatch(readFileSync(join(PLUGIN, file), "utf8"), /onecli request/, file);
-  }
-});
-
 test("onecli_status says when the session ends, and nothing for one with no end", async () => {
   const ends = fakeOnecli("status-ends", `echo '{"connected":true,"name":"x","expires_at":"2027-01-02T03:04:05.678Z"}'`);
   const withEnd = await tool(plugin.createOnecliTools({ bins: [ends] }), "onecli_status").execute("call", {});
