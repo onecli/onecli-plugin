@@ -267,8 +267,8 @@ function createOnecliTools(options = {}) {
 }
 var openclaw_default = definePluginEntry({
   id: "onecli",
-  name: "OneCLI",
-  description: "Use the OneCLI credential vault from OpenClaw without the agent ever holding a key.",
+  name: "OneCLI: API Keys & Credential Vault",
+  description: "Use Gmail, GitHub, Slack, Stripe and 100+ apps from OpenClaw without giving the agent your API keys.",
   register(api) {
     const tools = createOnecliTools();
     api.registerTool(() => tools, {

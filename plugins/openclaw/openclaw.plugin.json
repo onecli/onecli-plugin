@@ -1,8 +1,8 @@
 {
   "id": "onecli",
-  "name": "OneCLI",
-  "description": "Use the OneCLI credential vault from OpenClaw without the agent ever holding a key.",
-  "version": "0.1.1",
+  "name": "OneCLI: API Keys & Credential Vault",
+  "description": "Use Gmail, GitHub, Slack, Stripe and 100+ apps from OpenClaw without giving the agent your API keys.",
+  "version": "0.1.2",
   "categories": ["security"],
   "activation": {
     "onStartup": false
