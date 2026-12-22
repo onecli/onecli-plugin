@@ -52,6 +52,16 @@ The plugin holds no key and makes no network call. Its `SessionStart` hook check
 
 The hook (`hooks/session-start.mjs`) and the gateway check the setup and status skills run (`scripts/gateway-check.mjs`) are built artifacts. Edit the TypeScript sources in `../../src/` and run `npm run build` from the repo root. Tests: `npm run test` (covers manifest wiring, the hook's output and the removal of 0.2.x files).
 
+## OpenAI plugin directory package
+
+OpenAI's public plugin directory takes no lifecycle hooks, so the package for it is this plugin without `hooks/`, marked desktop-only because it needs the OneCLI CLI on the same computer. The skills run the gateway check themselves. Build the ZIP from the repo root:
+
+```bash
+npm run package:codex-directory
+```
+
+It writes `dist/onecli-codex-directory.zip`, the file to upload at platform.openai.com/plugins as a **Skills only** plugin.
+
 ## License
 
 Apache-2.0
