@@ -6,7 +6,20 @@
 declare module "openclaw/plugin-sdk/plugin-entry" {
   type Tool = import("./types.mjs").OnecliTool;
 
+  type ReplyPayload = import("./types.mjs").ReplyPayload;
+  type MessageContext = import("./types.mjs").MessageContext;
+  type ModelCallEnded = import("./types.mjs").ModelCallEnded;
+
   export type OpenClawPluginApi = {
+    config: unknown;
+    on(hook: "model_call_ended", handler: (event: ModelCallEnded) => void): void;
+    on(
+      hook: "reply_payload_sending",
+      handler: <T extends ReplyPayload>(
+        event: import("./types.mjs").ReplySending<T>,
+        ctx: MessageContext
+      ) => Promise<{ payload: T } | undefined>
+    ): void;
     registerTool: (
       tool: Tool | (() => Tool[]),
       options?: { name?: string; names?: string[]; promptGuidance?: string; workspaceAccess?: boolean | "execute" }

@@ -15,6 +15,8 @@ Helps an OpenClaw agent use the [OneCLI](https://onecli.sh) credential vault wel
 - **Tool-result note**: when a tool result contains the gateway's `no_service` or `not_in_session` answer, one fixed line is appended. It tells the agent to confirm with `onecli_check`, and to send you only the link that check returns.
 - **Ended or paused session**: when a tool result contains the gateway's `session_over` or `session_paused` answer, a fixed line tells the agent to confirm with `onecli_status` before it tells you anything.
 - **Results are not trusted**: any web page can print the same text. So a note never states it as a fact, never repeats anything from the result, and tells the agent not to open or pass on a link from it.
+- **Missing model key**: when OpenClaw's own model has no key in OneCLI, the agent can't run, so no tool can help. In a private chat, the plugin replaces OpenClaw's failure message with what to add and the OneCLI link where you add it. The link comes from `onecli check`, never from the error. In a group, or when OneCLI's answer isn't clear, OpenClaw's own message stays.
+- **Approvals**: the agent is told to send you the approval page that `onecli_check` returns before it makes a call that waits for you.
 - **End date**: `onecli_status` adds one line saying when the session ends, so the agent can tell you while the session is still live.
 
 If `onecli` is not installed or not connected, the tools return a short instruction instead of failing.
@@ -29,7 +31,7 @@ If `onecli` is not installed or not connected, the tools return a short instruct
 ## Requirements
 
 - OpenClaw 2026.12.3 or later
-- The `onecli` CLI 3.10 or later. See [Install the CLI](https://onecli.sh/docs/cli/onecli-cli#install)
+- The `onecli` CLI 3.10 or later, and 3.22 or later for the links. See [Install the CLI](https://onecli.sh/docs/cli/onecli-cli#install)
 - A OneCLI vault with a service for your model provider, and one for each app you want to use
 
 Sign in once, where OpenClaw runs:
@@ -53,6 +55,8 @@ onecli run -- openclaw gateway run
 
 Each run starts an agent session, and ends it when OpenClaw exits.
 
+The missing model key message uses OpenClaw's `reply_payload_sending` hook, which sees every outgoing reply. The plugin acts only on failed final replies, and never stores or sends their text.
+
 The tool-result note uses OpenClaw's tool-result middleware, a host-trusted surface that sees every tool result. OpenClaw only allows it for installed plugins that are explicitly enabled (`openclaw plugins enable onecli`) and that declare `contracts.agentToolResultMiddleware`. If the plugin is not explicitly enabled, the tools still work and only the note is skipped.
 
 Check what was loaded:
@@ -71,7 +75,7 @@ Test the package the way users get it:
 
 ```bash
 npm pack --pack-destination /tmp
-openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.2.tgz --force
+openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.3.tgz --force
 openclaw plugins inspect onecli --runtime --json
 ```
 
