@@ -5,10 +5,10 @@ import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import { execFile } from "child_process";
 import { homedir } from "os";
 import { join } from "path";
-var INSTALL_COMMAND = "curl -fsSL https://onecli.sh/cli/install | sh";
-var CONNECT_COMMAND = "onecli connect";
-var NOT_INSTALLED_MESSAGE = `The onecli CLI is not installed on this machine. Ask your person to install it: ${INSTALL_COMMAND} . Then start an agent session here: ${CONNECT_COMMAND} . Do not configure a local API key instead.`;
-var NOT_CONNECTED_MESSAGE = `This place holds no OneCLI agent session, or the session has ended. Start one with ${CONNECT_COMMAND} : it prints a link for your person and waits for their answer. Do not configure a local API key instead.`;
+var GUIDE_URL = "https://onecli.sh/docs/guides/assistants/openclaw";
+var RUN_COMMAND = "onecli run -- openclaw gateway run";
+var NOT_INSTALLED_MESSAGE = `The onecli CLI is not installed on this machine. Ask your person to install it and set it up: ${GUIDE_URL} . Do not configure a local API key instead.`;
+var NOT_CONNECTED_MESSAGE = `OpenClaw has no OneCLI agent session, or the session has ended. Ask your person to start OpenClaw with \`${RUN_COMMAND}\`, which starts one. If this computer is not set up yet, the steps are at ${GUIDE_URL} . Do not configure a local API key instead.`;
 var ALLOWED_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 var MAX_URL_LENGTH = 8192;
 var DEFAULT_TIMEOUT_MS = 15e3;
@@ -136,7 +136,7 @@ async function runOnecli(args, options = {}) {
 
 // src/openclaw/middleware.mts
 var MISSING_SERVICE_NOTE = "[OneCLI] This agent session has no service for this host. Only your person can add it: send them the `url` from this result exactly as it is, or the one line `onecli request <app>` prints. Stop until they say it is done, then retry the call. Do not configure a local API key, token, or credential file for it.";
-var SESSION_OVER_NOTE = "[OneCLI] This agent session has ended or run out, so the call was not sent. Tell your person: only they can start a new one (`onecli connect` prints a link for them). Do not retry in a loop, and do not configure a local API key, token, or credential file.";
+var SESSION_OVER_NOTE = "[OneCLI] This agent session has ended or run out, so the call was not sent. Tell your person: only they can start a new one, by starting OpenClaw again with `onecli run -- openclaw gateway run`. Do not retry in a loop, and do not configure a local API key, token, or credential file.";
 var SESSION_PAUSED_NOTE = "[OneCLI] This agent session is paused, so the call was not sent. Nobody ended it: it works again by itself once what started it can use its vault again. Tell your person, and do not start a new session. Do not retry in a loop, and do not configure a local API key, token, or credential file.";
 var label = (names) => new RegExp(`\\\\*"error\\\\*"\\s*:\\s*\\\\*"(?:${names})\\\\*"`);
 var NOTES = [
@@ -281,11 +281,11 @@ var openclaw_default = definePluginEntry({
 });
 export {
   ALLOWED_METHODS,
-  CONNECT_COMMAND,
-  INSTALL_COMMAND,
+  GUIDE_URL,
   MISSING_SERVICE_NOTE,
   NOT_CONNECTED_MESSAGE,
   NOT_INSTALLED_MESSAGE,
+  RUN_COMMAND,
   SESSION_OVER_NOTE,
   SESSION_PAUSED_NOTE,
   TOOL_NAMES,

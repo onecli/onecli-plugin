@@ -13,7 +13,8 @@ export const MISSING_SERVICE_NOTE =
 
 export const SESSION_OVER_NOTE =
   "[OneCLI] This agent session has ended or run out, so the call was not sent. Tell your person: only they can " +
-  "start a new one (`onecli connect` prints a link for them). Do not retry in a loop, and do not configure a " +
+  "start a new one, by starting OpenClaw again with `onecli run -- openclaw gateway run`. Do not retry in a loop, " +
+  "and do not configure a " +
   "local API key, token, or credential file.";
 
 // A paused session comes back by itself, so a new one would only add a second.

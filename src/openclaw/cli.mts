@@ -8,17 +8,16 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const INSTALL_COMMAND = "curl -fsSL https://onecli.sh/cli/install | sh";
-export const CONNECT_COMMAND = "onecli connect";
+export const GUIDE_URL = "https://onecli.sh/docs/guides/assistants/openclaw";
+export const RUN_COMMAND = "onecli run -- openclaw gateway run";
 
 export const NOT_INSTALLED_MESSAGE =
-  "The onecli CLI is not installed on this machine. Ask your person to install it: " +
-  `${INSTALL_COMMAND} . Then start an agent session here: ${CONNECT_COMMAND} . ` +
-  "Do not configure a local API key instead.";
+  "The onecli CLI is not installed on this machine. Ask your person to install it and set it up: " +
+  `${GUIDE_URL} . Do not configure a local API key instead.`;
 
 export const NOT_CONNECTED_MESSAGE =
-  "This place holds no OneCLI agent session, or the session has ended. Start one with " +
-  `${CONNECT_COMMAND} : it prints a link for your person and waits for their answer. ` +
+  "OpenClaw has no OneCLI agent session, or the session has ended. Ask your person to start OpenClaw with " +
+  `\`${RUN_COMMAND}\`, which starts one. If this computer is not set up yet, the steps are at ${GUIDE_URL} . ` +
   "Do not configure a local API key instead.";
 
 export const ALLOWED_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
