@@ -156,8 +156,9 @@ test("CLI not installed returns the install instruction, not an error", async ()
       url: "https://example.com",
     });
     assert.deepEqual(result.details, { ok: false, reason: "not_installed" });
-    assert.match(textOf(result), /curl -fsSL https:\/\/onecli\.sh\/cli\/install \| sh/);
-    assert.match(textOf(result), /onecli connect /);
+    assert.match(textOf(result), /https:\/\/onecli\.sh\/docs\/guides\/assistants\/openclaw /);
+    // The person installs it from the guide: no download piped into a shell.
+    assert.doesNotMatch(textOf(result), /\|\s*sh\b/);
     assert.doesNotMatch(textOf(result), /<token>/);
   }
 });
@@ -175,7 +176,7 @@ test("CLI not connected returns the connect instruction", async () => {
   );
   const result = await tool(plugin.createOnecliTools({ bins: [bin] }), "onecli_status").execute("call", {});
   assert.deepEqual(result.details, { ok: false, reason: "not_connected" });
-  assert.match(textOf(result), /onecli connect /);
+  assert.match(textOf(result), /onecli run -- openclaw gateway run/);
   assert.match(textOf(result), /agent session/);
   assert.doesNotMatch(textOf(result), /curl/);
 });
@@ -259,8 +260,8 @@ test("an ended session and a paused one get different notes", () => {
     assert.match(note, /do not configure a\s+local API key/);
   }
   // Ended: the person starts a new one. Paused: it comes back, so no new one.
-  assert.match(plugin.SESSION_OVER_NOTE, /onecli connect/);
-  assert.doesNotMatch(plugin.SESSION_PAUSED_NOTE, /onecli connect/);
+  assert.match(plugin.SESSION_OVER_NOTE, /onecli run -- openclaw gateway run/);
+  assert.doesNotMatch(plugin.SESSION_PAUSED_NOTE, /onecli run/);
   assert.match(plugin.SESSION_PAUSED_NOTE, /do not start a new session/);
   // A missing service still gets its own note, and one result gets one note.
   const both = plugin.gatewayNoteMiddleware(event('{"error":"no_service"} {"error":"session_over"}'));
