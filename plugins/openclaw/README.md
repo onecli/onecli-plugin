@@ -21,23 +21,22 @@ If `onecli` is not installed or not connected, the tools return a short instruct
 ## What it does not do
 
 - It is **not** a SecretRef provider and never returns, reads, or stores a secret value. Handing keys to OpenClaw would defeat the vault.
-- It does **not** ship the `onecli-gateway` skill. `onecli run` already installs that skill into `~/.openclaw/skills` and keeps it current, so a second copy here would only be shadowed.
+- It does **not** ship the OneCLI skill. `onecli run` already installs that skill into `~/.openclaw/skills/onecli` and keeps it current, so a second copy here would only be shadowed.
 - It does **not** replace `onecli run`. The proxy and CA are set when the process starts, so a plugin cannot turn the gateway on afterwards.
 - It has no config, makes no network calls of its own, and sends no telemetry. The only thing it runs is `onecli status`, `onecli services` and `onecli check <METHOD> <URL>`, without a shell, with a 15 second timeout.
 
 ## Requirements
 
 - OpenClaw 2026.12.3 or later
-- The `onecli` CLI 3.10 or later, and an agent session in this place:
+- The `onecli` CLI 3.10 or later. See [Install the CLI](https://onecli.sh/docs/cli/onecli-cli#install)
+- A OneCLI vault with a service for your model provider, and one for each app you want to use
 
-```bash
-curl -fsSL https://onecli.sh/cli/install | sh
-onecli connect
-```
+Sign in once, where OpenClaw runs:
 
-### An agent that is always on
+- **On your own computer:** `onecli login`
+- **On a server:** `onecli signup --computer agent --name <name>`, then open the link it prints and approve it
 
-An agent session stops working at its end date, and OpenClaw can run at any hour. For an OpenClaw that stays on, pick **When I end it** when you approve the session, or a long end date. You can change the end date in OneCLI while the session is live.
+The full guide is [Use OpenClaw with OneCLI](https://onecli.sh/docs/guides/assistants/openclaw).
 
 ## Install
 
@@ -50,6 +49,8 @@ Then start OpenClaw through the gateway:
 ```bash
 onecli run -- openclaw gateway run
 ```
+
+Each run starts an agent session, and ends it when OpenClaw exits.
 
 The tool-result note uses OpenClaw's tool-result middleware, a host-trusted surface that sees every tool result. OpenClaw only allows it for installed plugins that are explicitly enabled (`openclaw plugins enable onecli`) and that declare `contracts.agentToolResultMiddleware`. If the plugin is not explicitly enabled, the tools still work and only the note is skipped.
 
