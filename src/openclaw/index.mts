@@ -25,8 +25,13 @@ export * from "./model-key.mjs";
 
 export const TOOL_NAMES = ["onecli_status", "onecli_services", "onecli_check"] as const;
 
+// The rule for an app nobody connected yet comes first: further down, an agent
+// sometimes went to a browser sign-in without looking at OneCLI at all.
 const PROMPT_GUIDANCE =
   "## OneCLI vault\n" +
+  "Your person connects apps and APIs to you through OneCLI. When they ask for something in an app and none of your " +
+  "tools is connected to it, start here, not with a browser or a sign-in page: call `onecli_services`, and if the app " +
+  "is not listed, call `onecli_check` with an address of that app's API to get the link for adding it. " +
   "API keys live in the OneCLI vault and are added to calls by its gateway. You never hold them. " +
   "You work through an agent session: chosen services of one vault, with an end. " +
   "Use `onecli_services` to see which services and hosts this session can use, `onecli_check` to ask what a call " +
@@ -85,6 +90,20 @@ function withSessionEnd(result: ToolResult): ToolResult {
   return note ? { ...result, content: [...result.content, { type: "text", text: note }] } : result;
 }
 
+/**
+ * What to add to the list of services. An agent that reads the list and does not
+ * find the app takes that as a no, and goes to a browser sign-in instead.
+ */
+export const UNLISTED_APP_NOTE =
+  "[OneCLI] An app that is not in this list can still be added. If your person asked for one, call `onecli_check` " +
+  "with an address of its API, for example GET https://api.notion.com/v1/users/me, and send them the `url` it " +
+  "returns. Do this before you open a browser or ask them to sign in somewhere else.";
+
+function withUnlistedApp(result: ToolResult): ToolResult {
+  const { ok } = result.details as { ok?: unknown };
+  return ok === true ? { ...result, content: [...result.content, { type: "text", text: UNLISTED_APP_NOTE }] } : result;
+}
+
 const NO_PARAMETERS = { type: "object", properties: {}, additionalProperties: false };
 
 export function createOnecliTools(options: RunOptions = {}): OnecliTool[] {
@@ -105,7 +124,7 @@ export function createOnecliTools(options: RunOptions = {}): OnecliTool[] {
       description:
         "List the services (apps and keys) this OneCLI agent session can use, with the hosts each one is for. Names and hosts only. Never returns secret values.",
       parameters: NO_PARAMETERS,
-      execute: (_id, _params, signal) => run(["services"], signal),
+      execute: async (_id, _params, signal) => withUnlistedApp(await run(["services"], signal)),
     },
     {
       name: "onecli_check",
