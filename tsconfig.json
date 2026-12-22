@@ -10,5 +10,5 @@
     "declaration": false,
     "sourceMap": false
   },
-  "include": ["src/**/*.mts"]
+  "include": ["src/**/*.mts", "src/**/*.d.ts"]
 }

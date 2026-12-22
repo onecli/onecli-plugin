@@ -2,12 +2,13 @@
 
 Connect AI coding agents to external APIs without managing credentials. The [OneCLI](https://onecli.sh) gateway injects stored credentials into outbound requests automatically, so you don't need API keys in your environment or OAuth flows in your terminal.
 
-This repo ships the OneCLI gateway plugin for two agent platforms from a single shared codebase:
+This repo ships the OneCLI gateway plugin for three agent platforms from a single shared codebase:
 
 | Plugin | Platform | Path |
 |--------|----------|------|
 | **onecli** for Claude Code | [Claude Code](https://claude.com/claude-code) | [`plugins/claude/`](plugins/claude/) |
 | **onecli** for Codex | [OpenAI Codex](https://developers.openai.com/codex) | [`plugins/codex/`](plugins/codex/) |
+| **onecli** for OpenClaw | [OpenClaw](https://openclaw.ai) | [`plugins/openclaw/`](plugins/openclaw/) |
 
 **Supported services**: GitHub, Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, Jira, Confluence, AWS, Datadog, Notion, Cloudflare, Todoist, Outlook, Microsoft Word, YouTube, and more.
 
@@ -17,7 +18,9 @@ All HTTPS traffic from the agent routes through the OneCLI gateway (`HTTPS_PROXY
 
 The gateway reaches the agent through an agent session. `onecli run -- claude` (or `-- codex`) starts one for that run, gives the agent and every command it runs a local forwarder as `HTTPS_PROXY` plus the gateway's CA, and ends the session when the agent exits. The forwarder adds the session's token, so the agent never holds it, and never a key of yours.
 
-The plugins hold no key and make no network call. Their `SessionStart` hook checks whether the agent runs under `onecli run` and either gives the model the gateway rules or tells you the one command to start with. It also removes the `~/.onecli/env.sh` file and the `BASH_ENV` setting that plugin 0.2.x wrote. Removing that setting rewrites `~/.claude/settings.json` once, as 2-space JSON.
+The Claude Code and Codex plugins hold no key and make no network call. Their `SessionStart` hook checks whether the agent runs under `onecli run` and either gives the model the gateway rules or tells you the one command to start with. It also removes the `~/.onecli/env.sh` file and the `BASH_ENV` setting that plugin 0.2.x wrote. Removing that setting rewrites `~/.claude/settings.json` once, as 2-space JSON.
+
+On OpenClaw, the gateway is turned on by starting OpenClaw with `onecli run -- openclaw ...`, not by the plugin. The plugin adds three read-only tools over the `onecli` CLI (`onecli_status`, `onecli_services`, `onecli_check`), and a fixed note when a tool result shows that the agent session has no service for a host. It never returns secret values.
 
 ## Install on Claude Code
 
@@ -39,6 +42,15 @@ codex plugin add onecli@onecli
 
 Then start Codex with `onecli run -- codex`. The `onecli-setup` skill (`@onecli:onecli-setup`) walks you through it. See [`plugins/codex/README.md`](plugins/codex/README.md).
 
+## Install on OpenClaw
+
+```bash
+openclaw plugins install @onecli/openclaw-plugin
+onecli run -- openclaw gateway run
+```
+
+Needs the `onecli` CLI, connected to a vault. See [`plugins/openclaw/README.md`](plugins/openclaw/README.md).
+
 ## Repo layout
 
 ```
@@ -47,14 +59,17 @@ src/                      TypeScript sources (single source of truth)
   shared/gateway-check.mts  the check /onecli-setup and /onecli-status run
   claude/                 Claude Code hook
   codex/                  Codex hook
+  openclaw/               OpenClaw plugin entry, CLI wrapper, tool-result note
 plugins/
   claude/                 self-contained Claude Code plugin (built hooks and scripts committed)
   codex/                  self-contained Codex plugin (built hooks and scripts committed)
+  openclaw/               self-contained OpenClaw plugin package (built dist committed)
 .claude-plugin/marketplace.json    Claude Code marketplace → ./plugins/claude
 .claude-plugin/plugin.json         root compatibility shim (see below)
 hooks/hooks.json                   hooks for the root shim
 .agents/plugins/marketplace.json   Codex marketplace → ./plugins/codex
-tests/test_workflows.py   tests for both plugins (hooks, manifests, docs)
+tests/test_workflows.py   tests for the Claude Code and Codex plugins (hooks, manifests, docs)
+tests/openclaw.test.mjs   unit tests for the OpenClaw plugin (fake onecli CLI)
 ```
 
 **Root compatibility shim**: the Anthropic community marketplace (`claude-community`) entry for `onecli` uses a `url` source pinned to a commit of this repo, treating the **repo root** as the plugin. The root `.claude-plugin/plugin.json` therefore remains a valid manifest that points `commands`, `agents`, `skills`, and `hooks` into `./plugins/claude/`, so root installs keep working and Anthropic's CI can continue auto-bumping the SHA pin safely. The shim's `version` must always match `plugins/claude/.claude-plugin/plugin.json` (enforced by tests). It can be removed once the community entry migrates to a `git-subdir` source pointing at `plugins/claude`.
@@ -66,8 +81,8 @@ Both platforms copy only the plugin directory into their install cache, so each 
 ```bash
 npm install
 npm run typecheck   # tsc over src/
-npm run build       # tsup: src/ → plugins/*/hooks and plugins/*/scripts
-npm run test        # python3 tests/test_workflows.py
+npm run build       # tsup: src/ → plugins/*/hooks, plugins/*/scripts and plugins/openclaw/dist
+npm run test        # python3 tests/test_workflows.py, then node --test tests/openclaw.test.mjs
 ```
 
 Built hook files are committed (plugins install straight from git). After changing `src/`, run `npm run build` and commit the outputs together with the sources.

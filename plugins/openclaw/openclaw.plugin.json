@@ -1,0 +1,19 @@
+{
+  "id": "onecli",
+  "name": "OneCLI",
+  "description": "Use the OneCLI credential vault from OpenClaw without the agent ever holding a key.",
+  "version": "0.1.0",
+  "categories": ["security"],
+  "activation": {
+    "onStartup": false
+  },
+  "contracts": {
+    "tools": ["onecli_status", "onecli_services", "onecli_check"],
+    "agentToolResultMiddleware": ["openclaw", "codex", "agentsapi"]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}
