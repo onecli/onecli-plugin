@@ -307,8 +307,20 @@ test("onecli_status says when the session ends, and nothing for one with no end"
   }
   // Only status carries it, and only when the CLI answered.
   const services = await tool(plugin.createOnecliTools({ bins: [ends] }), "onecli_services").execute("call", {});
-  assert.equal(services.content.length, 1);
+  assert.doesNotMatch(textOf(services), /session ends at/);
   const failed = await tool(plugin.createOnecliTools({ bins: [MISSING] }), "onecli_status").execute("call", {});
+  assert.equal(failed.content.length, 1);
+});
+
+test("onecli_services says how to add an app that is not listed, only when the CLI answered", async () => {
+  const bin = fakeOnecli("services-list", `echo '[{"name":"GitHub","hosts":["api.github.com"]}]'`);
+  const listed = await tool(plugin.createOnecliTools({ bins: [bin] }), "onecli_services").execute("call", {});
+  assert.equal(listed.content.length, 2);
+  assert.deepEqual(JSON.parse(listed.content[0].text), [{ name: "GitHub", hosts: ["api.github.com"] }]);
+  assert.equal(listed.content[1].text, plugin.UNLISTED_APP_NOTE);
+  assert.match(plugin.UNLISTED_APP_NOTE, /call `onecli_check`.*send them the `url` it returns.*before you open a browser/);
+
+  const failed = await tool(plugin.createOnecliTools({ bins: [MISSING] }), "onecli_services").execute("call", {});
   assert.equal(failed.content.length, 1);
 });
 
@@ -460,7 +472,7 @@ test("anything short of a clear answer keeps OpenClaw's own message", async () =
   assert.throws(() => argvOf(bin), /ENOENT/);
 });
 
-test("the guidance sends the approval page before the call waits on it", () => {
+function promptGuidance() {
   let guidance = "";
   plugin.default.register({
     config: {},
@@ -468,7 +480,17 @@ test("the guidance sends the approval page before the call waits on it", () => {
     registerTool: (_tools, options) => (guidance = options.promptGuidance),
     registerAgentToolResultMiddleware() {},
   });
-  assert.match(guidance, /`needs_approval`.*send the `approve_url` it returned, then make the call once and wait/);
+  return guidance;
+}
+
+test("the guidance sends the approval page before the call waits on it", () => {
+  assert.match(promptGuidance(), /`needs_approval`.*send the `approve_url` it returned, then make the call once and wait/);
+});
+
+test("the guidance starts with OneCLI for an app that is not connected, before a browser or a sign-in page", () => {
+  const [heading, body] = promptGuidance().split("\n");
+  assert.equal(heading, "## OneCLI vault");
+  assert.match(body, /^Your person connects apps.*start here, not with a browser or a sign-in page: call `onecli_services`.*not listed, call `onecli_check`/);
 });
 
 test("no em dashes in shipped files", () => {
