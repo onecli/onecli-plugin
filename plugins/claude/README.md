@@ -49,7 +49,7 @@ Add `--vault <name>` to `onecli run` when you have more than one vault. Run `/on
 ```
 skills/
   gateway/       Core skill: teaches Claude how to use the proxy
-  providers/     Reference of all 100+ supported services
+  providers/     Reference of common services and their endpoints
 
 commands/
   setup.md       /onecli-setup, how to start with the gateway
