@@ -10,17 +10,6 @@
           }
         ]
       }
-    ],
-    "SessionEnd": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/plugins/claude/hooks/session-end.mjs\""
-          }
-        ]
-      }
     ]
   }
 }

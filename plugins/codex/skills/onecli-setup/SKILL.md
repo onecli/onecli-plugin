@@ -1,67 +1,55 @@
 ---
 name: onecli-setup
 description: >-
-  Configure the OneCLI Gateway API key for Codex. Use when the user asks to set
-  up OneCLI, configure OneCLI, or invokes /onecli-setup.
+  Start Codex with the OneCLI Gateway. Use when the user asks to set up
+  OneCLI, configure OneCLI, or invokes /onecli-setup.
 metadata:
   priority: 7
 ---
 
 # OneCLI Setup
 
-Configure OneCLI once, then start a new Codex thread so the session-start hook
-can write `~/.onecli/env.sh` as a non-secret loader.
+The gateway reaches Codex through an agent session started by the OneCLI CLI:
+`onecli run -- codex`. The plugin holds no key and never asks for one. Never
+ask the user for an API key or a token.
 
-## Check Existing Configuration
+## Check This Thread
 
-```bash
-test -s ~/.onecli/credentials/api-key && echo "FOUND" || echo "NOT_FOUND"
-```
-
-If a key exists, verify it:
+Run the plugin's check. The plugin root is two directories above this
+skill's `SKILL.md`:
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}" \
-  -H "Authorization: Bearer $(cat ~/.onecli/credentials/api-key)" \
-  https://app.onecli.sh/api/container-config
+node "<plugin root>/scripts/gateway-check.mjs"
 ```
 
-If the response is `200`, tell the user OneCLI is already configured.
+If you cannot find the script: the gateway is active when `ONECLI_GATEWAY` is
+`true`, or when `HTTPS_PROXY` (either casing) carries `oc_agent_`, or its user
+is `onecli` (or `service-<id>`) on a loopback host.
 
-## Get an API Key
+If the gateway is active, run `onecli status` and tell the user which vault
+the session uses and when it ends. Stop here.
 
-If no key exists, tell the user:
+## Check the CLI
+
+```bash
+command -v onecli >/dev/null && onecli version || echo "NO_CLI"
+```
+
+If the CLI is missing, tell the user to install it:
+
+```bash
+curl -fsSL https://onecli.sh/cli/install | sh
+```
+
+## Tell the User How to Start
 
 ```text
-Open https://app.onecli.sh/projects, select or create a project, copy the API
-key from the Overview page, and paste it here.
+1. Sign in once: onecli login
+2. Quit Codex and start it with: onecli run -- codex
+   (add --vault <name> to pick a vault when you have more than one)
 ```
 
-The key should start with `oc_`.
+`onecli run` starts an agent session for that run and ends it when Codex
+exits. Codex never holds the session's token or any of the user's keys.
 
-## Store and Verify
-
-After the user provides the key, store it without printing it back:
-
-```bash
-umask 077
-mkdir -p ~/.onecli/credentials
-printf '%s' "USER_PROVIDED_KEY" > ~/.onecli/credentials/api-key
-printf '%s\n' '{"api-host":"https://app.onecli.sh"}' > ~/.onecli/config.json
-chmod 600 ~/.onecli/credentials/api-key ~/.onecli/config.json
-curl -s -o /dev/null -w "%{http_code}" \
-  -H "Authorization: Bearer USER_PROVIDED_KEY" \
-  https://app.onecli.sh/api/container-config
-```
-
-If the response is `200`, tell the user setup succeeded and they should start a
-new Codex thread. The loader file does not store live proxy credentials; it
-fetches gateway exports when sourced. If they need to use the gateway in the
-current thread, resolve the plugin root as the directory two levels above this
-`SKILL.md` and run:
-
-```bash
-node "<plugin-root>/hooks/session-start.mjs"
-```
-
-If the response is `401`, ask the user to check the key in the OneCLI dashboard.
+A self-hosted OneCLI server without agent sessions needs an update first.

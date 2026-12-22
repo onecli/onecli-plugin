@@ -7,9 +7,9 @@
 import type { AnyToolResult } from "./types.mjs";
 
 export const MISSING_SERVICE_NOTE =
-  "[OneCLI] This agent session has no service for this host. Run the `request_command` from this result " +
-  "(`onecli request ...`): it prints a link for your person and waits for their answer. Show them the link, " +
-  "then retry the call. Do not configure a local API key, token, or credential file for it.";
+  "[OneCLI] This agent session has no service for this host. Only your person can add it: send them the `url` " +
+  "from this result exactly as it is, or the one line `onecli request <app>` prints. Stop until they say it is " +
+  "done, then retry the call. Do not configure a local API key, token, or credential file for it.";
 
 export const SESSION_OVER_NOTE =
   "[OneCLI] This agent session has ended or run out, so the call was not sent. Tell your person: only they can " +

@@ -135,7 +135,7 @@ async function runOnecli(args, options = {}) {
 }
 
 // src/openclaw/middleware.mts
-var MISSING_SERVICE_NOTE = "[OneCLI] This agent session has no service for this host. Run the `request_command` from this result (`onecli request ...`): it prints a link for your person and waits for their answer. Show them the link, then retry the call. Do not configure a local API key, token, or credential file for it.";
+var MISSING_SERVICE_NOTE = "[OneCLI] This agent session has no service for this host. Only your person can add it: send them the `url` from this result exactly as it is, or the one line `onecli request <app>` prints. Stop until they say it is done, then retry the call. Do not configure a local API key, token, or credential file for it.";
 var SESSION_OVER_NOTE = "[OneCLI] This agent session has ended or run out, so the call was not sent. Tell your person: only they can start a new one (`onecli connect` prints a link for them). Do not retry in a loop, and do not configure a local API key, token, or credential file.";
 var SESSION_PAUSED_NOTE = "[OneCLI] This agent session is paused, so the call was not sent. Nobody ended it: it works again by itself once what started it can use its vault again. Tell your person, and do not start a new session. Do not retry in a loop, and do not configure a local API key, token, or credential file.";
 var label = (names) => new RegExp(`\\\\*"error\\\\*"\\s*:\\s*\\\\*"(?:${names})\\\\*"`);
@@ -181,7 +181,7 @@ var missingServiceMiddleware = gatewayNoteMiddleware;
 
 // src/openclaw/index.mts
 var TOOL_NAMES = ["onecli_status", "onecli_services", "onecli_check"];
-var PROMPT_GUIDANCE = "## OneCLI vault\nAPI keys live in the OneCLI vault and are added to calls by its gateway. You never hold them. You work through an agent session: chosen services of one vault, with an end. Use `onecli_services` to see which services and hosts this session can use, `onecli_check` to ask what a call would do before sending it, and `onecli_status` to see the session and when it ends. If a service is missing, run `onecli request <service>` and show your person the link it prints. Never ask for or configure a local API key.";
+var PROMPT_GUIDANCE = "## OneCLI vault\nAPI keys live in the OneCLI vault and are added to calls by its gateway. You never hold them. You work through an agent session: chosen services of one vault, with an end. Use `onecli_services` to see which services and hosts this session can use, `onecli_check` to ask what a call would do before sending it, and `onecli_status` to see the session and when it ends. If an app is missing, run `onecli request <app>` and send your person the one line it prints, as it is. Never ask for or configure a local API key.";
 function text(message, details) {
   return { content: [{ type: "text", text: message }], details };
 }
@@ -213,7 +213,7 @@ function sessionEndNote(data) {
   if (typeof raw !== "string" || Number.isNaN(Date.parse(raw))) {
     return void 0;
   }
-  return `[OneCLI] This agent session ends at ${new Date(raw).toISOString()}. After that its calls stop working. Tell your person before then: they can keep it longer in OneCLI, or you can ask with \`onecli request --more-time <how long>\` while the session is still live.`;
+  return `[OneCLI] This agent session ends at ${new Date(raw).toISOString()}. After that its calls stop working. If the work will take longer, tell your person before then: only they can give it more time, in OneCLI.`;
 }
 function withSessionEnd(result) {
   const details = result.details;

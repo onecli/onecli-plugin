@@ -207,8 +207,8 @@ test("a hung CLI is killed at the timeout", async () => {
 test("middleware appends one fixed note on a missing service", () => {
   const body =
     '{"error":"no_service","hostname":"api.secret-host.example","message":"Nothing in this agent session\'s vault serves it",' +
-    '"request_command":"onecli request api.secret-host.example","secret_url":"https://app.onecli.sh/v/1?add=api.secret-host.example"}';
-  const outside = '{"error":"not_in_session","service_id":"svc_1","request_command":"onecli request svc_1"}';
+    '"path":"/v2/things","url":"https://app.onecli.sh/v/v1?add=api.secret-host.example"}';
+  const outside = '{"error":"not_in_session","service_id":"svc_1","url":"https://app.onecli.sh/v/v1?session=ses-1"}';
   const event = (text) => ({
     toolCallId: "1",
     toolName: "exec",
@@ -224,7 +224,9 @@ test("middleware appends one fixed note on a missing service", () => {
   for (const leak of ["secret-host", "app.onecli.sh", "serves it", "http", "svc_1"]) {
     assert.ok(!plugin.MISSING_SERVICE_NOTE.includes(leak));
   }
-  assert.match(plugin.MISSING_SERVICE_NOTE, /request_command/);
+  assert.match(plugin.MISSING_SERVICE_NOTE, /send them the `url`/);
+  assert.match(plugin.MISSING_SERVICE_NOTE, /onecli request <app>/);
+  assert.doesNotMatch(plugin.MISSING_SERVICE_NOTE, /request_command/);
   assert.match(plugin.MISSING_SERVICE_NOTE, /Do not configure a local API key/);
 
   // The service the vault has and the session does not list.
@@ -271,7 +273,8 @@ test("onecli_status says when the session ends, and nothing for one with no end"
   const withEnd = await tool(plugin.createOnecliTools({ bins: [ends] }), "onecli_status").execute("call", {});
   assert.equal(withEnd.content.length, 2);
   assert.match(withEnd.content[1].text, /ends at 2027-01-02T03:04:05\.678Z/);
-  assert.match(withEnd.content[1].text, /onecli request --more-time/);
+  assert.match(withEnd.content[1].text, /only they can give it more time/);
+  assert.doesNotMatch(withEnd.content[1].text, /--more-time/);
   assert.equal(withEnd.details.data.connected, true);
 
   for (const body of ['{"connected":true,"expires_at":null}', '{"connected":true}', '{"connected":true,"expires_at":"soon"}']) {

@@ -28,7 +28,7 @@ const PROMPT_GUIDANCE =
   "You work through an agent session: chosen services of one vault, with an end. " +
   "Use `onecli_services` to see which services and hosts this session can use, `onecli_check` to ask what a call " +
   "would do before sending it, and `onecli_status` to see the session and when it ends. " +
-  "If a service is missing, run `onecli request <service>` and show your person the link it prints. " +
+  "If an app is missing, run `onecli request <app>` and send your person the one line it prints, as it is. " +
   "Never ask for or configure a local API key.";
 
 function text(message: string, details: Record<string, unknown>): ToolResult {
@@ -69,8 +69,7 @@ export function sessionEndNote(data: unknown): string | undefined {
   }
   return (
     `[OneCLI] This agent session ends at ${new Date(raw).toISOString()}. After that its calls stop working. ` +
-    "Tell your person before then: they can keep it longer in OneCLI, or you can ask with " +
-    "`onecli request --more-time <how long>` while the session is still live."
+    "If the work will take longer, tell your person before then: only they can give it more time, in OneCLI."
   );
 }
 

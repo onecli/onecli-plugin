@@ -12,9 +12,9 @@ Helps an OpenClaw agent use the [OneCLI](https://onecli.sh) credential vault wel
 | `onecli_services` | The services (apps and keys) the session can use, with their hosts (names and hosts only) |
 | `onecli_check` | What one call would do without sending it: `allowed`, `needs_approval`, or `no_service`. Takes `method` and an `https` `url` |
 
-- **Tool-result note**: when any tool result contains the gateway's `no_service` or `not_in_session` answer, one fixed line is appended. It tells the agent to run the `request_command` from that result (`onecli request ...`), which asks you for the service by a link, and not to configure a local key. The gateway's message, hostname and URL are not repeated.
+- **Tool-result note**: when any tool result contains the gateway's `no_service` or `not_in_session` answer, one fixed line is appended. It tells the agent to send you the link from that result, or the line `onecli request <app>` prints, and not to configure a local key. The gateway's message, hostname and URL are not repeated.
 - **Ended or paused session**: when a tool result contains the gateway's `session_over` answer, a fixed line tells the agent the session has ended, to tell you, and not to retry or configure a local key. For `session_paused` the line says the session comes back by itself, so the agent should not start a new one.
-- **End date**: `onecli_status` adds one line saying when the session ends, so the agent can tell you, or ask for more time, while the session is still live.
+- **End date**: `onecli_status` adds one line saying when the session ends, so the agent can tell you while the session is still live.
 
 If `onecli` is not installed or not connected, the tools return a short instruction instead of failing.
 

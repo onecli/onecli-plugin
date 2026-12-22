@@ -20,19 +20,10 @@ function bundle(entry: string[], outDir: string): Options {
 }
 
 export default defineConfig([
-  bundle(
-    ["src/claude/session-start.mts", "src/claude/session-end.mts"],
-    "plugins/claude/hooks"
-  ),
-  bundle(
-    [
-      "src/codex/session-start.mts",
-      "src/codex/pre-tool-use.mts",
-      "src/codex/session-end.mts",
-    ],
-    "plugins/codex/hooks"
-  ),
-  bundle(["src/codex/onecli-codex-env.mts"], "plugins/codex/bin"),
+  bundle(["src/claude/session-start.mts"], "plugins/claude/hooks"),
+  bundle(["src/codex/session-start.mts"], "plugins/codex/hooks"),
+  bundle(["src/shared/gateway-check.mts"], "plugins/claude/scripts"),
+  bundle(["src/shared/gateway-check.mts"], "plugins/codex/scripts"),
   // OpenClaw loads the plugin entry inside its own process and provides the
   // SDK, so `openclaw/*` stays external. Everything else is bundled.
   {
