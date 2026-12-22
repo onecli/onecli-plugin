@@ -12,8 +12,9 @@ Helps an OpenClaw agent use the [OneCLI](https://onecli.sh) credential vault wel
 | `onecli_services` | The services (apps and keys) the session can use, with their hosts (names and hosts only) |
 | `onecli_check` | What one call would do without sending it: `allowed`, `needs_approval`, or `no_service`. Takes `method` and an `https` `url` |
 
-- **Tool-result note**: when any tool result contains the gateway's `no_service` or `not_in_session` answer, one fixed line is appended. It tells the agent to send you the link from that result, or the line `onecli request <app>` prints, and not to configure a local key. The gateway's message, hostname and URL are not repeated.
-- **Ended or paused session**: when a tool result contains the gateway's `session_over` answer, a fixed line tells the agent the session has ended, to tell you, and not to retry or configure a local key. For `session_paused` the line says the session comes back by itself, so the agent should not start a new one.
+- **Tool-result note**: when a tool result contains the gateway's `no_service` or `not_in_session` answer, one fixed line is appended. It tells the agent to confirm with `onecli_check`, and to send you only the link that check returns.
+- **Ended or paused session**: when a tool result contains the gateway's `session_over` or `session_paused` answer, a fixed line tells the agent to confirm with `onecli_status` before it tells you anything.
+- **Results are not trusted**: any web page can print the same text. So a note never states it as a fact, never repeats anything from the result, and tells the agent not to open or pass on a link from it.
 - **End date**: `onecli_status` adds one line saying when the session ends, so the agent can tell you while the session is still live.
 
 If `onecli` is not installed or not connected, the tools return a short instruction instead of failing.
@@ -70,7 +71,7 @@ Test the package the way users get it:
 
 ```bash
 npm pack --pack-destination /tmp
-openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.0.tgz --force
+openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.1.tgz --force
 openclaw plugins inspect onecli --runtime --json
 ```
 
