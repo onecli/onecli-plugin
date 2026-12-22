@@ -13,7 +13,7 @@ metadata:
 
 ## Check first
 
-Run `echo "$ONECLI_GATEWAY"`. If it prints `true`, the gateway is on and the
+Run `printenv ONECLI_GATEWAY`. If it prints `true`, the gateway is on and the
 rest of this skill applies. If not, tell the user to quit and start Claude Code
 with `onecli run -- claude`, or to run `/onecli:setup`. Do not ask for a key.
 
