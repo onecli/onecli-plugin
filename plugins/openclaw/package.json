@@ -1,6 +1,6 @@
 {
   "name": "@onecli/openclaw-plugin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OneCLI for OpenClaw: use the OneCLI credential vault without the agent ever holding a key.",
   "license": "Apache-2.0",
   "author": {
