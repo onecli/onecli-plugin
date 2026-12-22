@@ -2,8 +2,9 @@
 
 `onecli/` is the skill published at https://clawhub.ai/onecli/skills/onecli, for OpenClaw. It is text only.
 
-It is the skill served at https://api.onecli.sh/v2/skill, with two changes in `SKILL.md`:
+It is the skill served at https://api.onecli.sh/v2/skill, with three changes in `SKILL.md`:
 
+- a description that names the apps people search for on ClawHub
 - a "With OpenClaw" section
 - the `metadata.openclaw` block that ClawHub reads, and no `license` line, because ClawHub publishes every skill under MIT-0
 
