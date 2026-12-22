@@ -1,7 +1,7 @@
 {
   "name": "@onecli/openclaw-plugin",
-  "version": "0.1.1",
-  "description": "OneCLI for OpenClaw: use the OneCLI credential vault without the agent ever holding a key.",
+  "version": "0.1.2",
+  "description": "Use Gmail, GitHub, Slack, Stripe and 100+ apps from OpenClaw without giving the agent your API keys.",
   "license": "Apache-2.0",
   "author": {
     "name": "OneCLI",

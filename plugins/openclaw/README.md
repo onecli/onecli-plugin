@@ -71,7 +71,7 @@ Test the package the way users get it:
 
 ```bash
 npm pack --pack-destination /tmp
-openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.1.tgz --force
+openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.2.tgz --force
 openclaw plugins inspect onecli --runtime --json
 ```
 

@@ -133,8 +133,8 @@ export function createOnecliTools(options: RunOptions = {}): OnecliTool[] {
 
 export default definePluginEntry({
   id: "onecli",
-  name: "OneCLI",
-  description: "Use the OneCLI credential vault from OpenClaw without the agent ever holding a key.",
+  name: "OneCLI: API Keys & Credential Vault",
+  description: "Use Gmail, GitHub, Slack, Stripe and 100+ apps from OpenClaw without giving the agent your API keys.",
   register(api) {
     // One registration for the three tools, so the guidance is added once
     // and only while at least one of them is callable.
