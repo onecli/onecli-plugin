@@ -17,6 +17,7 @@ Helps an OpenClaw agent use the [OneCLI](https://onecli.sh) credential vault wel
 - **Ended or paused session**: when a tool result contains the gateway's `session_over` or `session_paused` answer, a fixed line tells the agent to confirm with `onecli_status` before it tells you anything.
 - **Results are not trusted**: any web page can print the same text. So a note never states it as a fact, never repeats anything from the result, and tells the agent not to open or pass on a link from it.
 - **Missing model key**: when OpenClaw's own model has no key in OneCLI, the agent can't run, so no tool can help. In a private chat, the plugin replaces OpenClaw's failure message with what to add and the OneCLI link where you add it. The link comes from `onecli check`, never from the error. In a group, or when OneCLI's answer isn't clear, OpenClaw's own message stays.
+- **Ended session**: when the session that `onecli run` started is over, every model call fails with a connection error. In a private chat, the plugin replaces that error with one line saying to start OpenClaw again. A session that is only paused never gets this line.
 - **Approvals**: the agent is told to send you the approval page that `onecli_check` returns before it makes a call that waits for you.
 - **End date**: `onecli_status` adds one line saying when the session ends, so the agent can tell you while the session is still live.
 
@@ -76,7 +77,7 @@ Test the package the way users get it:
 
 ```bash
 npm pack --pack-destination /tmp
-openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.4.tgz --force
+openclaw plugins install npm-pack:/tmp/onecli-openclaw-plugin-0.1.5.tgz --force
 openclaw plugins inspect onecli --runtime --json
 ```
 

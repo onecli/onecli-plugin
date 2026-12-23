@@ -127,7 +127,7 @@ async function runOnecli(args, options = {}) {
   const failure = parseJson(result.stderr);
   const record = failure && typeof failure === "object" ? failure : {};
   const code = typeof record.code === "string" && /^[A-Z_]{1,40}$/.test(record.code) ? record.code : "ERROR";
-  if (code === "AUTH_REQUIRED" || result.exitCode === 2) {
+  if (code === "AUTH_REQUIRED" || result.exitCode === 2 && code !== "SESSION_PAUSED") {
     return { kind: "not_connected" };
   }
   const message = cleanMessage(record.error) || (result.spawnError ? `onecli could not run (${result.spawnError})` : "onecli failed");
@@ -228,6 +228,20 @@ function missingService(outcome) {
     ...typeof answer.code === "string" ? { code: answer.code } : {}
   };
 }
+function sessionEnded(outcomes, env) {
+  return Boolean(env.ONECLI_RUN_SESSION) && outcomes.every((outcome) => outcome.kind === "not_connected");
+}
+function missingKeyText(outcomes, name) {
+  const missing = outcomes.map(missingService);
+  const [first] = missing;
+  if (!first || missing.includes(void 0)) {
+    return void 0;
+  }
+  const verb = first.code?.startsWith("permission_") ? "Allow" : "Add";
+  const step = first.url ? `${verb} it here, then try again:
+${first.url}` : `${verb} it in OneCLI, then try again.`;
+  return `\u26A0\uFE0F OneCLI has no key for ${name} in this agent session. ${step}`;
+}
 function createModelKeyNotice(config, options = {}) {
   const host = config;
   const runs = /* @__PURE__ */ new Map();
@@ -267,27 +281,12 @@ function createModelKeyNotice(config, options = {}) {
       if (!provider || urls.some((list) => list.length === 0)) {
         return void 0;
       }
-      const missing = await Promise.all(
-        urls.flat().map(
-          async (url) => missingService(await runOnecli(["check", "POST", url], { timeoutMs: CHECK_TIMEOUT_MS, ...options }))
-        )
+      const outcomes = await Promise.all(
+        urls.flat().map((url) => runOnecli(["check", "POST", url], { timeoutMs: CHECK_TIMEOUT_MS, ...options }))
       );
-      const [first] = missing;
-      if (!first || missing.includes(void 0)) {
-        return void 0;
-      }
       const name = Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[provider].name : provider;
-      const verb = first.code?.startsWith("permission_") ? "Allow" : "Add";
-      const step = first.url ? `${verb} it here, then try again:
-${first.url}` : `${verb} it in OneCLI, then try again.`;
-      return {
-        payload: {
-          ...payload,
-          text: `\u26A0\uFE0F OneCLI has no key for ${name} in this agent session. ${step}`,
-          failure: void 0,
-          presentation: void 0
-        }
-      };
+      const text2 = sessionEnded(outcomes, options.env ?? process.env) ? `\u26A0\uFE0F OpenClaw's OneCLI session has ended, so it can't reach ${name}. Start OpenClaw again with \`${RUN_COMMAND}\`.` : missingKeyText(outcomes, name);
+      return text2 ? { payload: { ...payload, text: text2, failure: void 0, presentation: void 0 } } : void 0;
     }
   };
 }
