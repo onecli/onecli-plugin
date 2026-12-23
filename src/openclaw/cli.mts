@@ -176,7 +176,8 @@ export async function runOnecli(args: string[], options: RunOptions = {}): Promi
   const failure = parseJson(result.stderr);
   const record = failure && typeof failure === "object" ? (failure as Record<string, unknown>) : {};
   const code = typeof record.code === "string" && /^[A-Z_]{1,40}$/.test(record.code) ? record.code : "ERROR";
-  if (code === "AUTH_REQUIRED" || result.exitCode === 2) {
+  // A paused session exits 2 as well, but it is not over: starting again does not help.
+  if (code === "AUTH_REQUIRED" || (result.exitCode === 2 && code !== "SESSION_PAUSED")) {
     return { kind: "not_connected" };
   }
   const message = cleanMessage(record.error) || (result.spawnError ? `onecli could not run (${result.spawnError})` : "onecli failed");

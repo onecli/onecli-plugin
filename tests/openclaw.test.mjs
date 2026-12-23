@@ -330,7 +330,8 @@ const FAILURE = "\u26a0\ufe0f Couldn't sign in to the AI service. Sign in again 
 const DIRECT = { channel: "mattermost", sessionKey: "agent:main:main" };
 const CONFIG = { agents: { defaults: { model: { primary: "openai/gpt-5.5" } } } };
 const noService = (extra = "") => `echo '{"decision":"no_service","url":"${LINK}"${extra}}'`;
-const failureNotice = (bin, config = CONFIG) => plugin.createModelKeyNotice(config, { bins: [bin] });
+const failureNotice = (bin, config = CONFIG, env = {}) =>
+  plugin.createModelKeyNotice(config, { bins: [bin], env: { ...process.env, ONECLI_RUN_SESSION: "", ...env } });
 const failed = (runId, provider) => ({ runId, provider, outcome: "error" });
 const reply = (over = {}, payload = {}) => ({
   kind: "final",
@@ -446,6 +447,41 @@ test("an answer with no usable link still says what to fix, without one", async 
       "\u26a0\ufe0f OneCLI has no key for Anthropic in this agent session. Add it in OneCLI, then try again."
     );
   }
+});
+
+// What `onecli check` prints on stderr inside `onecli run`, exit code 2 both times.
+const inRun = { ONECLI_RUN_SESSION: "http://127.0.0.1:9" };
+const refused = (code, error) => `echo '${JSON.stringify({ error, code })}' >&2; exit 2`;
+const stopped = refused("AUTH_REQUIRED", "The agent session of this onecli run has stopped.");
+const paused = refused("SESSION_PAUSED", "This agent session is paused: what started it cannot use its vault now.");
+
+test("an ended session says to start OpenClaw again, in place of a connection error", async () => {
+  const text = "\u26a0\ufe0f Couldn't connect to the AI service.";
+  const notice = failureNotice(fakeOnecli("model-key-ended", stopped), CONFIG, inRun);
+  notice.onModelCallEnded(failed("r1", "anthropic"));
+  const out = await notice.onReplySending(reply({}, { text, failure: { provider: "anthropic" } }), {});
+  assert.deepEqual(out.payload, {
+    text:
+      "\u26a0\ufe0f OpenClaw's OneCLI session has ended, so it can't reach Anthropic. " +
+      "Start OpenClaw again with `onecli run -- openclaw gateway run`.",
+    isError: true,
+    failure: undefined,
+    presentation: undefined,
+  });
+  // Nobody else in a group can act on it.
+  const group = reply({ sessionKey: "agent:main:mattermost:channel:c1" }, { text });
+  assert.equal(await notice.onReplySending(group, {}), undefined);
+});
+
+test("a session that is only paused, or was never started by onecli run, is not called ended", async () => {
+  for (const [name, script, env] of [["paused", paused, inRun], ["no-run", stopped, {}]]) {
+    const notice = failureNotice(fakeOnecli(`model-key-${name}`, script), CONFIG, env);
+    notice.onModelCallEnded(failed("r1", "anthropic"));
+    assert.equal(await notice.onReplySending(reply(), {}), undefined, name);
+  }
+  const answer = await plugin.runOnecli(["status"], { bins: [fakeOnecli("status-paused", paused)] });
+  assert.equal(answer.kind, "error");
+  assert.match(answer.message, /is paused/);
 });
 
 test("anything short of a clear answer keeps OpenClaw's own message", async () => {

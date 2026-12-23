@@ -1,11 +1,12 @@
 // When the vault has no key for OpenClaw's own model, the agent never starts,
 // so no tool can tell the person what to do. OpenClaw then sends its own
 // failure message, which sends them to OpenClaw's settings. This replaces that
-// message, in a private chat only, with the one link that fixes it.
+// message, in a private chat only, with the one link that fixes it. When the
+// session itself has ended, it says to start OpenClaw again instead.
 //
-// The link comes from `onecli check`, never from the error: any server can
-// print the gateway's answer, so its text proves nothing.
-import { runOnecli, validateHttpsUrl, type CliOutcome, type RunOptions } from "./cli.mjs";
+// Both come from `onecli check`, never from the error: any server can print the
+// gateway's answer, so its text proves nothing.
+import { RUN_COMMAND, runOnecli, validateHttpsUrl, type CliOutcome, type RunOptions } from "./cli.mjs";
 import type { MessageContext, ModelCallEnded, ReplyPayload, ReplySending } from "./types.mjs";
 
 const PROVIDERS: Readonly<Record<string, { name: string; urls: readonly string[] }>> = {
@@ -70,6 +71,29 @@ export function missingService(outcome: CliOutcome): { url?: string; code?: stri
   };
 }
 
+/**
+ * True when the session `onecli run` started for OpenClaw is over. `onecli run`
+ * renews a session that runs out, so one that has stopped does not come back.
+ * Without `onecli run`, a CLI with no session says nothing about this failure.
+ */
+function sessionEnded(outcomes: CliOutcome[], env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.ONECLI_RUN_SESSION) && outcomes.every((outcome) => outcome.kind === "not_connected");
+}
+
+/** What to add when every failed model lacks a key. One that has a key failed for another reason. */
+function missingKeyText(outcomes: CliOutcome[], name: string): string | undefined {
+  const missing = outcomes.map(missingService);
+  const [first] = missing;
+  if (!first || missing.includes(undefined)) {
+    return undefined;
+  }
+  const verb = first.code?.startsWith("permission_") ? "Allow" : "Add";
+  const step = first.url
+    ? `${verb} it here, then try again:\n${first.url}`
+    : `${verb} it in OneCLI, then try again.`;
+  return `⚠️ OneCLI has no key for ${name} in this agent session. ${step}`;
+}
+
 export function createModelKeyNotice(config: unknown, options: RunOptions = {}) {
   const host = config as HostConfig | undefined;
   const runs = new Map<string, { failed: Set<string>; answered: boolean }>();
@@ -115,31 +139,15 @@ export function createModelKeyNotice(config: unknown, options: RunOptions = {}) 
       if (!provider || urls.some((list) => list.length === 0)) {
         return undefined;
       }
-      // Every model has to lack a key. One that has a key failed for another
-      // reason, and OpenClaw's own message names it.
-      const missing = await Promise.all(
-        urls.flat().map(async (url) =>
-          missingService(await runOnecli(["check", "POST", url], { timeoutMs: CHECK_TIMEOUT_MS, ...options })),
-        ),
+      const outcomes = await Promise.all(
+        urls.flat().map((url) => runOnecli(["check", "POST", url], { timeoutMs: CHECK_TIMEOUT_MS, ...options })),
       );
-      const [first] = missing;
-      if (!first || missing.includes(undefined)) {
-        return undefined;
-      }
       const name = Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[provider]!.name : provider;
-      const verb = first.code?.startsWith("permission_") ? "Allow" : "Add";
-      const step = first.url
-        ? `${verb} it here, then try again:\n${first.url}`
-        : `${verb} it in OneCLI, then try again.`;
+      const text = sessionEnded(outcomes, options.env ?? process.env)
+        ? `⚠️ OpenClaw's OneCLI session has ended, so it can't reach ${name}. Start OpenClaw again with \`${RUN_COMMAND}\`.`
+        : missingKeyText(outcomes, name);
       // The sign-in button and notice belong to the message this replaces.
-      return {
-        payload: {
-          ...payload,
-          text: `⚠️ OneCLI has no key for ${name} in this agent session. ${step}`,
-          failure: undefined,
-          presentation: undefined,
-        },
-      };
+      return text ? { payload: { ...payload, text, failure: undefined, presentation: undefined } } : undefined;
     },
   };
 }
