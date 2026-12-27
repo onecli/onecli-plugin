@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "onecli": {
+      "type": "http",
+      "url": "https://mcp.onecli.sh/mcp",
+      "placement": "server"
+    }
+  }
+}

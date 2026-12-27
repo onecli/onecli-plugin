@@ -2,13 +2,14 @@
 
 Connect AI coding agents to external APIs without managing credentials. The [OneCLI](https://onecli.sh) gateway injects stored credentials into outbound requests automatically, so you don't need API keys in your environment or OAuth flows in your terminal.
 
-This repo ships the OneCLI gateway plugin for three agent platforms from a single shared codebase:
+This repo ships the OneCLI gateway plugin for four agent platforms:
 
 | Plugin | Platform | Path |
 |--------|----------|------|
 | **onecli** for Claude Code | [Claude Code](https://claude.com/claude-code) | [`plugins/claude/`](plugins/claude/) |
 | **onecli** for Codex | [OpenAI Codex](https://developers.openai.com/codex) | [`plugins/codex/`](plugins/codex/) |
 | **onecli** for OpenClaw | [OpenClaw](https://openclaw.ai) | [`plugins/openclaw/`](plugins/openclaw/) |
+| **onecli** for Grok Bot and Cursor | [Grok Bot](https://docs.grok.com/grok-bot) and Cursor, over MCP | [`plugins/cursor/`](plugins/cursor/) |
 
 **Supported services**: GitHub, Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, Jira, Confluence, AWS, Datadog, Notion, Cloudflare, Todoist, Outlook, Microsoft Word, YouTube, and more.
 
@@ -68,6 +69,7 @@ plugins/
 .claude-plugin/plugin.json         root compatibility shim (see below)
 hooks/hooks.json                   hooks for the root shim
 .agents/plugins/marketplace.json   Codex marketplace → ./plugins/codex
+.cursor-plugin/marketplace.json    Grok Bot and Cursor marketplace → ./plugins/cursor
 tests/test_workflows.py   tests for the Claude Code and Codex plugins (hooks, manifests, docs)
 tests/openclaw.test.mjs   unit tests for the OpenClaw plugin (fake onecli CLI)
 ```
