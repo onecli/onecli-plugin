@@ -1,0 +1,27 @@
+{
+  "name": "onecli",
+  "displayName": "OneCLI",
+  "version": "0.1.0",
+  "description": "Call the services in your OneCLI vault under your own rules. OneCLI adds the credential and records every call.",
+  "author": {
+    "name": "OneCLI"
+  },
+  "publisher": "OneCLI",
+  "homepage": "https://onecli.sh",
+  "repository": "https://github.com/onecli/onecli-plugin",
+  "license": "Apache-2.0",
+  "logo": "assets/logo.png",
+  "keywords": [
+    "onecli",
+    "vault",
+    "credentials",
+    "permissions",
+    "approvals",
+    "api",
+    "oauth",
+    "mcp"
+  ],
+  "category": "integrations",
+  "mcpServers": "./mcp.json",
+  "skills": "./skills/"
+}

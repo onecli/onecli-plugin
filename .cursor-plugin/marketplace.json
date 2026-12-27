@@ -1,0 +1,13 @@
+{
+  "name": "onecli",
+  "owner": {
+    "name": "OneCLI"
+  },
+  "plugins": [
+    {
+      "name": "onecli",
+      "source": "./plugins/cursor",
+      "description": "Call the services in your OneCLI vault under your own rules. OneCLI adds the credential and records every call."
+    }
+  ]
+}
