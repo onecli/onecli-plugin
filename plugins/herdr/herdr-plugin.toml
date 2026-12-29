@@ -1,0 +1,35 @@
+id = "onecli"
+name = "OneCLI"
+version = "0.1.0"
+min_herdr_version = "0.7.5"
+description = "Start Claude Code or Codex through the OneCLI gateway, so the agent never holds your keys."
+platforms = ["linux", "macos"]
+
+[[actions]]
+id = "claude"
+title = "Start Claude Code through OneCLI"
+contexts = ["pane"]
+command = ["/bin/sh", "onecli.sh", "claude"]
+
+[[actions]]
+id = "codex"
+title = "Start Codex through OneCLI"
+contexts = ["pane"]
+command = ["/bin/sh", "onecli.sh", "codex"]
+
+[[actions]]
+id = "status"
+title = "OneCLI status"
+contexts = ["global"]
+command = ["/bin/sh", "onecli.sh", "status"]
+
+# The small window every message and the status view are shown in. The script
+# is named by its full path, so the window also works when it opens as a pane
+# in the person's own folder.
+[[panes]]
+id = "message"
+title = "OneCLI"
+placement = "popup"
+width = 92
+height = 10
+command = ["/bin/sh", "-c", "exec /bin/sh \"$HERDR_PLUGIN_ROOT/onecli.sh\" show"]
