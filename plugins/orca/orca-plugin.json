@@ -14,6 +14,22 @@
   "license": "Apache-2.0",
   "homepage": "https://onecli.sh",
   "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "The OneCLI panel in Orca, with routing on and the last three agent launches"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshot-states.png",
+      "alt": "The OneCLI panel in three states: on, sign in needed and not ready",
+      "caption": "The state, and the one thing to do"
+    },
+    {
+      "path": "assets/screenshot-launches.png",
+      "alt": "The OneCLI panel listing agent launches, each marked as through OneCLI or not, with the reason",
+      "caption": "Every launch, and why"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.248"
   },
