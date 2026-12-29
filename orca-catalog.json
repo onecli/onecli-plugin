@@ -1,0 +1,70 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-catalog.v2.schema.json",
+  "catalogVersion": 2,
+  "name": "OneCLI",
+  "owner": "onecli",
+  "plugins": [
+    {
+      "id": "onecli.onecli",
+      "description": "Starts the agents Orca launches in a terminal on this computer through the OneCLI gateway, so agents use your apps and keys without holding the secrets.",
+      "categories": [
+        "security",
+        "agents"
+      ],
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/onecli/onecli-plugin.git",
+        "ref": "main",
+        "path": "plugins/orca"
+      },
+      "releases": [
+        {
+          "version": "0.1.0",
+          "commit": "0000000000000000000000000000000000000000",
+          "contentHash": "ff7ac7d7baa7d8b09a0d0db100d2b2f796bceff1f6d854bbc0c4c013c29267dd",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.248",
+          "name": "OneCLI",
+          "license": "Apache-2.0",
+          "repository": "https://github.com/onecli/onecli-plugin",
+          "homepage": "https://onecli.sh",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "OneCLI"
+            },
+            {
+              "kind": "commands",
+              "name": "OneCLI: show status"
+            },
+            {
+              "kind": "commands",
+              "name": "OneCLI: turn routing on or off"
+            },
+            {
+              "kind": "hooks",
+              "name": "agent.launch.before"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "OneCLI off"
+            }
+          ],
+          "capabilities": [
+            "settings:own",
+            "workspace:read"
+          ],
+          "images": {
+            "icon": {
+              "path": "plugins/orca/assets/icon.png",
+              "alt": "OneCLI",
+              "sha256": "1a4425343a9b1da294dd6a1bc0d112de78ff8b017704e68a48c7de1b74b6fe57",
+              "width": 512,
+              "height": 512
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
