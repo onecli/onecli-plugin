@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "onecli",
   "name": "OneCLI",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Starts the agents Orca launches in a terminal on this computer through the OneCLI gateway, so agents use your apps and keys without holding the secrets. It changes the launch command to onecli run and nothing else.",
   "author": {
     "name": "OneCLI",
