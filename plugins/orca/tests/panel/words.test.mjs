@@ -45,7 +45,7 @@ test('on: a switch that is on, and a link to the dashboard', () => {
 
 test('on, with no account name: the line still reads well', () => {
   const state = panelState(status({ cli: { account: undefined } }))
-  assert.equal(state.detail, 'New agents on this computer start through OneCLI.')
+  assert.equal(state.detail, 'Agents started in a terminal go through OneCLI. Chat agents do not.')
 })
 
 test('off: a switch that is off, and nothing else', () => {

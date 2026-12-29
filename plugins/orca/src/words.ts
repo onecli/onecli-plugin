@@ -91,8 +91,8 @@ export function panelState(status: OneCliStatus): PanelState {
     kind: 'on',
     title: 'On',
     detail: status.cli.account
-      ? `New agents on this computer start through OneCLI, signed in as ${status.cli.account}.`
-      : 'New agents on this computer start through OneCLI.',
+      ? `Agents started in a terminal go through OneCLI, signed in as ${status.cli.account}. Chat agents do not.`
+      : 'Agents started in a terminal go through OneCLI. Chat agents do not.',
     tone: 'success',
     action: {
       kind: 'switch',
@@ -189,5 +189,5 @@ export const WORDS = {
   tryAgain: 'Try again',
   saveFailed: 'The switch could not be saved. Try again, or change it in this plugin\u2019s settings.',
   launchesTitle: 'Last launches',
-  launchesEmpty: 'No agent has started since Orca opened. Start one and it shows up here.'
+  launchesEmpty: 'No agent has started in a terminal since Orca opened. Start one and it shows up here.'
 } as const

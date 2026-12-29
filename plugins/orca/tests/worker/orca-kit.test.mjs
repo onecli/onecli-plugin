@@ -136,7 +136,7 @@ test('the panel requests and the commands answer through Orca', { skip }, async 
   assert.deepEqual(Object.keys(status.last[0]).sort(), ['action', 'agent', 'at'])
   assert.equal((await worker.request('status.refresh', {})).cli.signedIn, true)
 
-  assert.equal(await worker.command('onecli.status'), 'OneCLI on. Agents start through OneCLI, signed in as sam@acme.com.')
+  assert.equal(await worker.command('onecli.status'), 'OneCLI on. Agents started in a terminal go through OneCLI, signed in as sam@acme.com.')
   assert.equal(await worker.command('onecli.toggle'), 'OneCLI off. Agents start without OneCLI. Routing is turned off.')
   const sent = event()
   assert.deepEqual(await worker.hooks.fire('agent.launch.before', sent), { kind: 'continue', event: sent })

@@ -487,7 +487,7 @@ test('onecli.toggle flips the setting, the hook and the status bar, and says wha
   await tick()
   assert.equal(statusBar().text, 'OneCLI off')
   assert.equal((await launch({})).event.command, 'claude')
-  assert.equal(await commands.get('onecli.toggle')(), 'OneCLI on. Agents start through OneCLI, signed in as sam@acme.com.')
+  assert.equal(await commands.get('onecli.toggle')(), 'OneCLI on. Agents started in a terminal go through OneCLI, signed in as sam@acme.com.')
   await tick()
   assert.equal(statusBar().text, 'OneCLI on')
   assert.equal((await launch({})).event.command, `${CLI} run -- claude`)
@@ -496,7 +496,7 @@ test('onecli.toggle flips the setting, the hook and the status bar, and says wha
 
 test('onecli.status reads again and answers in one line of text', async () => {
   const { commands, calls, reads, worker } = await start()
-  assert.equal(await commands.get('onecli.status')(), 'OneCLI on. Agents start through OneCLI, signed in as sam@acme.com.')
+  assert.equal(await commands.get('onecli.status')(), 'OneCLI on. Agents started in a terminal go through OneCLI, signed in as sam@acme.com.')
   assert.equal(reads.length, 2)
   // Only the host calls the manifest's capabilities cover.
   assert.deepEqual([...new Set(calls.map((call) => call.method))].sort(), ['statusBar.update', 'workspace.list'])

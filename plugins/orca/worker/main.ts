@@ -284,8 +284,8 @@ export function createWorker(orca: OrcaWorkerApi, options: WorkerOptions = {}) {
       text: 'OneCLI on',
       tone: 'success',
       tooltip: cli.account
-        ? `Agents start through OneCLI, signed in as ${cli.account}.`
-        : 'Agents start through OneCLI.'
+        ? `Agents started in a terminal go through OneCLI, signed in as ${cli.account}.`
+        : 'Agents started in a terminal go through OneCLI.'
     }
   }
 
