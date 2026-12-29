@@ -56,11 +56,10 @@ Needs the `onecli` CLI, connected to a vault. See [`plugins/openclaw/README.md`]
 ## Install on Orca
 
 ```bash
-git clone https://github.com/onecli/onecli-plugin.git
-orca plugin dev load onecli-plugin/plugins/orca
+orca plugin install onecli.onecli --catalog community
 ```
 
-Orca prints the command that approves the plugin. After that, every agent Orca starts in a terminal on this computer runs through `onecli run`. Needs the `onecli` CLI, signed in. See [`plugins/orca/README.md`](plugins/orca/README.md).
+Or open [its page in Orca's plugin directory](https://orca.dev/plugins/onecli/onecli-plugin). Orca prints the command that approves the plugin. After that, every agent Orca starts in a terminal on this computer runs through `onecli run`. Needs the `onecli` CLI, signed in. See [`plugins/orca/README.md`](plugins/orca/README.md).
 
 ## Repo layout
 

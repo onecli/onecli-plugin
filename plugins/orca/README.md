@@ -38,14 +38,15 @@ onecli login
 
 ## Install
 
-The plugin is not in Orca's plugin directory yet. Until it is, load it from a clone of this repo:
+The plugin is in Orca's plugin directory. Open [its page](https://orca.dev/plugins/onecli/onecli-plugin) and choose **Open in Orca**, or install it from a terminal:
 
 ```bash
-git clone https://github.com/onecli/onecli-plugin.git
-orca plugin dev load onecli-plugin/plugins/orca
+orca plugin install onecli.onecli --catalog community
 ```
 
-Orca shows what the plugin is allowed to do and prints the command that approves it. Nothing runs before that.
+Orca shows what the plugin is allowed to do and prints the command that approves it. Nothing is installed before that.
+
+`orca plugin install onecli/onecli-plugin` does not work: this repo holds several plugins, and the Orca one is in `plugins/orca`.
 
 Then start a new agent in a terminal. The panel shows it under **Last launches** as "Went through OneCLI".
 
