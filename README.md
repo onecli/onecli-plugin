@@ -2,7 +2,7 @@
 
 Connect AI coding agents to external APIs without managing credentials. The [OneCLI](https://onecli.sh) gateway injects stored credentials into outbound requests automatically, so you don't need API keys in your environment or OAuth flows in your terminal.
 
-This repo ships the OneCLI gateway plugin for four agent platforms:
+This repo ships the OneCLI gateway plugin for five agent platforms:
 
 | Plugin | Platform | Path |
 |--------|----------|------|
@@ -10,6 +10,7 @@ This repo ships the OneCLI gateway plugin for four agent platforms:
 | **onecli** for Codex | [OpenAI Codex](https://developers.openai.com/codex) | [`plugins/codex/`](plugins/codex/) |
 | **onecli** for OpenClaw | [OpenClaw](https://openclaw.ai) | [`plugins/openclaw/`](plugins/openclaw/) |
 | **onecli** for Grok Bot and Cursor | [Grok Bot](https://docs.grok.com/grok-bot) and Cursor, over MCP | [`plugins/cursor/`](plugins/cursor/) |
+| **onecli** for Orca | [Orca](https://orca.dev) | [`plugins/orca/`](plugins/orca/) |
 
 **Supported services**: GitHub, Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, Jira, Confluence, AWS, Datadog, Notion, Cloudflare, Todoist, Outlook, Microsoft Word, YouTube, and more.
 
@@ -52,6 +53,15 @@ onecli run -- openclaw gateway run
 
 Needs the `onecli` CLI, connected to a vault. See [`plugins/openclaw/README.md`](plugins/openclaw/README.md).
 
+## Install on Orca
+
+```bash
+git clone https://github.com/onecli/onecli-plugin.git
+orca plugin dev load onecli-plugin/plugins/orca
+```
+
+Orca prints the command that approves the plugin. After that, every agent Orca starts in a terminal on this computer runs through `onecli run`. Needs the `onecli` CLI, signed in. See [`plugins/orca/README.md`](plugins/orca/README.md).
+
 ## Repo layout
 
 ```
@@ -65,6 +75,7 @@ plugins/
   claude/                 self-contained Claude Code plugin (built hooks and scripts committed)
   codex/                  self-contained Codex plugin (built hooks and scripts committed)
   openclaw/               self-contained OpenClaw plugin package (built dist committed)
+  orca/                   self-contained Orca plugin (TypeScript, no build step)
 .claude-plugin/marketplace.json    Claude Code marketplace → ./plugins/claude
 .claude-plugin/plugin.json         root compatibility shim (see below)
 hooks/hooks.json                   hooks for the root shim
@@ -84,7 +95,7 @@ Both platforms copy only the plugin directory into their install cache, so each 
 npm install
 npm run typecheck   # tsc over src/
 npm run build       # tsup: src/ → plugins/*/hooks, plugins/*/scripts and plugins/openclaw/dist
-npm run test        # python3 tests/test_workflows.py, then node --test tests/openclaw.test.mjs
+npm run test        # python3 tests/test_workflows.py, then node --test tests/openclaw.test.mjs, then the Orca plugin's tests (plugins/orca/tests)
 ```
 
 Built hook files are committed (plugins install straight from git). After changing `src/`, run `npm run build` and commit the outputs together with the sources.
