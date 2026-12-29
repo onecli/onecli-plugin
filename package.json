@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "python3 tests/test_workflows.py && node --test tests/openclaw.test.mjs",
+    "test": "python3 tests/test_workflows.py && node --test tests/openclaw.test.mjs && node --test plugins/orca/tests/worker/*.test.mjs plugins/orca/tests/panel/words.test.mjs",
     "package:codex-directory": "python3 scripts/package_codex_directory.py"
   },
   "devDependencies": {
