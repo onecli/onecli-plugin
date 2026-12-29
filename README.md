@@ -2,7 +2,7 @@
 
 Connect AI coding agents to external APIs without managing credentials. The [OneCLI](https://onecli.sh) gateway injects stored credentials into outbound requests automatically, so you don't need API keys in your environment or OAuth flows in your terminal.
 
-This repo ships the OneCLI gateway plugin for five agent platforms:
+This repo ships the OneCLI gateway plugin for six agent platforms:
 
 | Plugin | Platform | Path |
 |--------|----------|------|
@@ -11,6 +11,7 @@ This repo ships the OneCLI gateway plugin for five agent platforms:
 | **onecli** for OpenClaw | [OpenClaw](https://openclaw.ai) | [`plugins/openclaw/`](plugins/openclaw/) |
 | **onecli** for Grok Bot and Cursor | [Grok Bot](https://docs.grok.com/grok-bot) and Cursor, over MCP | [`plugins/cursor/`](plugins/cursor/) |
 | **onecli** for Orca | [Orca](https://orca.dev) | [`plugins/orca/`](plugins/orca/) |
+| **onecli** for Herdr | [Herdr](https://herdr.dev) | [`plugins/herdr/`](plugins/herdr/) |
 
 **Supported services**: GitHub, Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, Jira, Confluence, AWS, Datadog, Notion, Cloudflare, Todoist, Outlook, Microsoft Word, YouTube, and more.
 
@@ -61,6 +62,14 @@ orca plugin install onecli.onecli --catalog community
 
 Or open [its page in Orca's plugin directory](https://orca.dev/plugins/onecli/onecli-plugin). Orca prints the command that approves the plugin. After that, every agent Orca starts in a terminal on this computer runs through `onecli run`. Needs the `onecli` CLI, signed in. See [`plugins/orca/README.md`](plugins/orca/README.md).
 
+## Install on Herdr
+
+```bash
+herdr plugin install onecli/onecli-plugin/plugins/herdr
+```
+
+Herdr shows the commands the plugin runs and asks before it installs. After that, the actions **Start Claude Code through OneCLI** and **Start Codex through OneCLI** open a new pane and start the agent with `onecli run`, and **OneCLI status** shows whether OneCLI is ready. Agents you start yourself are not changed. Needs the `onecli` CLI, signed in. See [`plugins/herdr/README.md`](plugins/herdr/README.md).
+
 ## Repo layout
 
 ```
@@ -75,6 +84,7 @@ plugins/
   codex/                  self-contained Codex plugin (built hooks and scripts committed)
   openclaw/               self-contained OpenClaw plugin package (built dist committed)
   orca/                   self-contained Orca plugin (TypeScript, no build step)
+  herdr/                  self-contained Herdr plugin (one sh script, no build step)
 .claude-plugin/marketplace.json    Claude Code marketplace → ./plugins/claude
 .claude-plugin/plugin.json         root compatibility shim (see below)
 hooks/hooks.json                   hooks for the root shim
@@ -94,7 +104,7 @@ Both platforms copy only the plugin directory into their install cache, so each 
 npm install
 npm run typecheck   # tsc over src/
 npm run build       # tsup: src/ → plugins/*/hooks, plugins/*/scripts and plugins/openclaw/dist
-npm run test        # python3 tests/test_workflows.py, then node --test tests/openclaw.test.mjs, then the Orca plugin's tests (plugins/orca/tests)
+npm run test        # python3 tests/test_workflows.py, then node --test tests/openclaw.test.mjs, then the Orca plugin's tests (plugins/orca/tests), then the Herdr plugin's tests (plugins/herdr/tests)
 ```
 
 Built hook files are committed (plugins install straight from git). After changing `src/`, run `npm run build` and commit the outputs together with the sources.
