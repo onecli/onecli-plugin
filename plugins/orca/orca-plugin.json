@@ -1,0 +1,109 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "onecli",
+  "name": "OneCLI",
+  "version": "0.1.0",
+  "description": "Starts every agent Orca launches on this computer through the OneCLI gateway, so agents use your apps and keys without holding the secrets. It changes the launch command to onecli run and nothing else.",
+  "author": {
+    "name": "OneCLI",
+    "url": "https://onecli.sh"
+  },
+  "repository": "https://github.com/onecli/onecli-plugin",
+  "license": "Apache-2.0",
+  "homepage": "https://onecli.sh",
+  "icon": "assets/icon.png",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "pluginApi": 1,
+  "main": "worker/main.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "onecli",
+        "title": "OneCLI",
+        "icon": "plug",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "onecli.status",
+        "title": "OneCLI: show status"
+      },
+      {
+        "id": "onecli.toggle",
+        "title": "OneCLI: turn routing on or off"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.launch.before"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "onecli-status",
+        "text": "OneCLI off",
+        "icon": "plug",
+        "tone": "neutral",
+        "tooltip": "Checking onecli.",
+        "command": "onecli.status"
+      }
+    ],
+    "settings": [
+      {
+        "key": "enabled",
+        "title": "Start agents through OneCLI",
+        "description": "When on, each agent Orca starts on this computer runs as onecli run -- <agent>. When off, agents start as usual.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "vault",
+        "title": "Vault",
+        "description": "The vault to use, by id, name or slug. Leave empty to use the one onecli run picks.",
+        "type": "string",
+        "default": "",
+        "maxLength": 200,
+        "placeholder": "Production"
+      },
+      {
+        "key": "enforce",
+        "title": "Enforce the gateway",
+        "description": "Passes --enforce to onecli run: the agent can reach nothing but the gateway, and cannot read your keys. Some agents need more setup to work this way.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "skipAgents",
+        "title": "Agents to leave alone",
+        "description": "Agents that start without OneCLI, by the name Orca gives them, comma separated.",
+        "type": "string",
+        "default": "",
+        "maxLength": 500,
+        "placeholder": "codex, gemini"
+      },
+      {
+        "key": "cliPath",
+        "title": "Path to onecli",
+        "description": "The full path to the onecli command. Leave empty to let the plugin find it.",
+        "type": "string",
+        "default": "",
+        "maxLength": 1000,
+        "placeholder": "/usr/local/bin/onecli"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "workspace:read"
+    }
+  ]
+}
