@@ -19,6 +19,75 @@
       },
       "releases": [
         {
+          "version": "0.1.1",
+          "commit": "977fff3635d586423bb5a50f72bc16dbcbf8d718",
+          "contentHash": "603676e990a53d6c3c06d4d83076df682ea54a6662d8b82c21d9cc161ffb0dab",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.248",
+          "name": "OneCLI",
+          "license": "Apache-2.0",
+          "repository": "https://github.com/onecli/onecli-plugin",
+          "homepage": "https://onecli.sh",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "OneCLI"
+            },
+            {
+              "kind": "commands",
+              "name": "OneCLI: show status"
+            },
+            {
+              "kind": "commands",
+              "name": "OneCLI: turn routing on or off"
+            },
+            {
+              "kind": "hooks",
+              "name": "agent.launch.before"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "OneCLI off"
+            }
+          ],
+          "capabilities": [
+            "settings:own",
+            "workspace:read"
+          ],
+          "images": {
+            "icon": {
+              "path": "plugins/orca/assets/icon.png",
+              "alt": "OneCLI",
+              "sha256": "1a4425343a9b1da294dd6a1bc0d112de78ff8b017704e68a48c7de1b74b6fe57",
+              "width": 512,
+              "height": 512
+            },
+            "cover": {
+              "path": "plugins/orca/assets/cover.png",
+              "alt": "The OneCLI panel in Orca, with routing on and the last three agent launches",
+              "sha256": "4e47de390cccee4b10175b43b8fc61c09f9785ccf84afd27c321b7a43be551e2",
+              "width": 1600,
+              "height": 1000
+            },
+            "screenshots": [
+              {
+                "path": "plugins/orca/assets/screenshot-states.png",
+                "alt": "The OneCLI panel in three states: on, sign in needed and not ready",
+                "sha256": "d0a2c61636a504b61d12ec44c7d1eae02d511f47247371cab55024ee6d55b310",
+                "width": 1600,
+                "height": 1000
+              },
+              {
+                "path": "plugins/orca/assets/screenshot-launches.png",
+                "alt": "The OneCLI panel listing agent launches, each marked as through OneCLI or not, with the reason",
+                "sha256": "1d449d11c948cdb0f45ddefd3623070744b1355f8a95d8474026001f4de61e7e",
+                "width": 1600,
+                "height": 1000
+              }
+            ]
+          }
+        },
+        {
           "version": "0.1.0",
           "commit": "09c6a6be8a0114504c2d7c199fab490f87a33c29",
           "contentHash": "9dae154d39cb0e470f6202c7fe59e2a4ce89396ffe94e51667a11a0172438303",
