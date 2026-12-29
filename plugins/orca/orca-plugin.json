@@ -5,7 +5,7 @@
   "id": "onecli",
   "name": "OneCLI",
   "version": "0.1.0",
-  "description": "Starts every agent Orca launches on this computer through the OneCLI gateway, so agents use your apps and keys without holding the secrets. It changes the launch command to onecli run and nothing else.",
+  "description": "Starts the agents Orca launches in a terminal on this computer through the OneCLI gateway, so agents use your apps and keys without holding the secrets. It changes the launch command to onecli run and nothing else.",
   "author": {
     "name": "OneCLI",
     "url": "https://onecli.sh"
@@ -58,7 +58,7 @@
       {
         "key": "enabled",
         "title": "Start agents through OneCLI",
-        "description": "When on, each agent Orca starts on this computer runs as onecli run -- <agent>. When off, agents start as usual.",
+        "description": "When on, each agent Orca starts in a terminal on this computer runs as onecli run -- <agent>. When off, agents start as usual.",
         "type": "boolean",
         "default": true
       },

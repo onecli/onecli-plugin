@@ -1,6 +1,6 @@
 # OneCLI Plugin for Orca
 
-Starts every agent Orca launches on this computer through the [OneCLI](https://onecli.sh) gateway, by changing the launch command from `claude ...` to `onecli run -- claude ...`. OneCLI keeps API keys in a vault and adds them to outbound calls at an HTTPS gateway, so the agent never holds a real key.
+Starts the agents Orca launches in a terminal on this computer through the [OneCLI](https://onecli.sh) gateway, by changing the launch command from `claude ...` to `onecli run -- claude ...`. OneCLI keeps API keys in a vault and adds them to outbound calls at an HTTPS gateway, so the agent never holds a real key.
 
 ## What it does
 
